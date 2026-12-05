@@ -16,11 +16,12 @@
   ];
 
   const ADMIN_NAV = [
-    { id: 'home', label: 'Tổng quan NOC', icon: 'home' },
-    { id: 'lots', label: 'Mạng lưới bãi', icon: 'map' },
-    { id: 'sensors', label: 'Cảm biến & LPR', icon: 'sensor' },
-    { id: 'operations', label: 'Giám sát & Sự cố', icon: 'shield', badgeKey: 'openAlerts' },
-    { id: 'customers', label: 'Khách hàng', icon: 'users' }
+    { id: 'home', label: 'Tổng quan NOC', icon: 'home', group: 'Giám sát trực tiếp' },
+    { id: 'lots', label: 'Mạng lưới bãi', icon: 'map', group: 'Giám sát trực tiếp' },
+    { id: 'sensors', label: 'Cảm biến & LPR', icon: 'sensor', group: 'Phần cứng & An ninh' },
+    { id: 'operations', label: 'Giám sát & Sự cố', icon: 'shield', badgeKey: 'openAlerts', group: 'Phần cứng & An ninh' },
+    { id: 'customers', label: 'Khách hàng', icon: 'users', group: 'Quản lý & Hệ thống' },
+    { id: 'rewards', label: 'Ưu đãi & Voucher', icon: 'gift', group: 'Quản lý & Hệ thống' }
   ];
 
   function getRoute() {
@@ -94,42 +95,76 @@
     const isAdmin = user && user.role === 'admin';
     const isMineRes = user && bay.fusionState === 'RESERVED' && bay.reservedByUserId === user.id;
 
+    const customerStatusMap = {
+      AVAILABLE: { label: 'Còn trống · Sẵn sàng đón xe', cls: 'text-ok' },
+      OCCUPIED: { label: 'Đang có xe đỗ', cls: 'text-danger' },
+      RESERVED: { label: isMineRes ? 'Bạn đang giữ chỗ ô này' : 'Đã được giữ chỗ', cls: 'text-warn' },
+      MISMATCH: { label: 'Đang kiểm tra cảm biến', cls: 'text-warn' },
+      MAINTENANCE: { label: 'Đang tạm khóa bảo trì', cls: '' }
+    };
+    const zoneLabelMap = { EV: 'Khu Hybrid / EV', VIP: 'Khu VIP', STD: 'Khu Tiêu chuẩn' };
+    const custState = customerStatusMap[bay.fusionState] || { label: bay.fusionState, cls: '' };
+
+    if (!isAdmin) {
+      openModal(`
+        <div class="card-head">
+          <div>
+            <h3 style="font-size:18px;font-weight:800">Thông tin Ô đỗ ${bay.id} · ${TPK.escHtml(lot.shortName)}</h3>
+            <p class="muted" style="font-size:12.5px">${zoneLabelMap[bay.zone] || bay.zone} · Đèn LED dẫn hướng thông minh</p>
+          </div>
+          <button type="button" class="icon-btn" data-action="close-modal">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px">
+          <div class="matrix-card"><div class="muted" style="font-size:11.5px">Tình trạng ô đỗ</div><div class="${custState.cls}" style="font-weight:800;font-size:15px;margin-top:4px">${custState.label}</div></div>
+          <div class="matrix-card"><div class="muted" style="font-size:11.5px">Khu vực &amp; Đèn LED</div><div style="font-weight:800;font-size:15px;margin-top:4px">${zoneLabelMap[bay.zone] || bay.zone} · ${bay.ledColor.toUpperCase()}</div></div>
+          <div class="matrix-card"><div class="muted" style="font-size:11.5px">Xác thực Từ trường ΔB</div><div class="mono" style="font-weight:800;font-size:15px;margin-top:4px">+${bay.magneticDelta.toFixed(1)} µT</div></div>
+          <div class="matrix-card"><div class="muted" style="font-size:11.5px">Xác thực Siêu âm</div><div class="mono" style="font-weight:800;font-size:15px;margin-top:4px">${bay.ultrasonicCm} cm (${bay.fusionConfidence}%)</div></div>
+        </div>
+        ${
+          bay.plate
+            ? `<div class="list-row" style="margin-bottom:14px"><div><span class="muted" style="font-size:12px">Xe đang đỗ tại ô</span><div><strong>${TPK.escHtml(bay.vehicleModel || 'Toyota')}</strong></div></div><span class="lpr-plate-badge" style="font-size:14px;padding:3px 10px">${TPK.escHtml(bay.plate)}</span></div>`
+            : ''
+        }
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${
+            bay.fusionState === 'AVAILABLE'
+              ? `<button type="button" class="btn btn-primary" style="flex:1" data-action="reserve-bay" data-lot="${lot.id}" data-bay="${bay.id}">Đặt giữ chỗ ô ${bay.id} (${state.config.reserveHoldMinutes}p)</button>`
+              : ''
+          }
+          ${
+            isMineRes
+              ? `<button type="button" class="btn btn-outline-danger" style="flex:1" data-action="cancel-reserve" data-lot="${lot.id}" data-bay="${bay.id}">Hủy giữ chỗ</button>`
+              : ''
+          }
+          <button type="button" class="btn btn-secondary" data-action="close-modal">Đóng</button>
+        </div>
+      `);
+      return;
+    }
+
     openModal(`
       <div class="card-head">
         <div>
-          <h3 style="font-size:18px;font-weight:800">Chi tiết Ô ${bay.id} · ${TPK.escHtml(lot.shortName)}</h3>
-          <p class="muted" style="font-size:12.5px">Khu vực: ${bay.zone} · Node cảm biến kép HMC5883L + JSN-SR04T</p>
+          <h3 style="font-size:18px;font-weight:800">Chẩn đoán Node Ô ${bay.id} · ${TPK.escHtml(lot.shortName)}</h3>
+          <p class="muted" style="font-size:12.5px">Node IoT: ${TPK.escHtml(bay.zone)} · HMC5883L + JSN-SR04T · Pin node ${bay.sensorBattery}%</p>
         </div>
         <button type="button" class="icon-btn" data-action="close-modal">✕</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px">
-        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Trạng thái Fusion</div><div style="font-weight:800;font-size:16px;margin-top:4px">${bay.fusionState} (${bay.fusionConfidence}%)</div></div>
-        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Đèn LED gờ đỗ</div><div style="font-weight:800;font-size:16px;margin-top:4px">${bay.ledColor.toUpperCase()}</div></div>
-        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Từ trường ΔB</div><div class="mono" style="font-weight:800;font-size:16px;margin-top:4px">+${bay.magneticDelta.toFixed(1)} µT</div></div>
-        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Khoảng cách Siêu âm</div><div class="mono" style="font-weight:800;font-size:16px;margin-top:4px">${bay.ultrasonicCm} cm</div></div>
+        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Sensor Fusion State</div><div style="font-weight:800;font-size:15.5px;margin-top:4px">${bay.fusionState} (${bay.fusionConfidence}%)</div></div>
+        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Pin Node / Đèn LED</div><div style="font-weight:800;font-size:15.5px;margin-top:4px">${bay.sensorBattery}% · LED ${bay.ledColor.toUpperCase()}</div></div>
+        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Từ trường đo / ΔB</div><div class="mono" style="font-weight:800;font-size:15.5px;margin-top:4px">${bay.magneticVal} µT (+${bay.magneticDelta.toFixed(1)})</div></div>
+        <div class="matrix-card"><div class="muted" style="font-size:11.5px">Khoảng cách Siêu âm</div><div class="mono" style="font-weight:800;font-size:15.5px;margin-top:4px">${bay.ultrasonicCm} cm</div></div>
       </div>
       ${
         bay.plate
-          ? `<div class="list-row" style="margin-bottom:14px"><div><span class="muted" style="font-size:12px">Xe đang đỗ</span><div><strong>${TPK.escHtml(bay.vehicleModel || 'Toyota')}</strong></div></div><span class="lpr-plate-badge" style="font-size:14px;padding:3px 10px">${TPK.escHtml(bay.plate)}</span></div>`
+          ? `<div class="list-row" style="margin-bottom:14px"><div><span class="muted" style="font-size:12px">Biển số gắn với ô</span><div><strong>${TPK.escHtml(bay.vehicleModel || 'Toyota')}</strong></div></div><span class="lpr-plate-badge" style="font-size:14px;padding:3px 10px">${TPK.escHtml(bay.plate)}</span></div>`
           : ''
       }
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        ${
-          !isAdmin && bay.fusionState === 'AVAILABLE'
-            ? `<button type="button" class="btn btn-primary" style="flex:1" data-action="reserve-bay" data-lot="${lot.id}" data-bay="${bay.id}">Đặt giữ chỗ ô ${bay.id} (${state.config.reserveHoldMinutes}p)</button>`
-            : ''
-        }
-        ${
-          isMineRes
-            ? `<button type="button" class="btn btn-outline-danger" style="flex:1" data-action="cancel-reserve" data-lot="${lot.id}" data-bay="${bay.id}">Hủy giữ chỗ</button>`
-            : ''
-        }
-        ${
-          isAdmin
-            ? `<button type="button" class="btn btn-secondary" data-action="calibrate-bay" data-lot="${lot.id}" data-bay="${bay.id}">Hiệu chuẩn CB</button>
-               <button type="button" class="btn btn-outline-warn" data-action="toggle-maint" data-lot="${lot.id}" data-bay="${bay.id}" data-maint="${bay.fusionState === 'MAINTENANCE' ? '0' : '1'}">${bay.fusionState === 'MAINTENANCE' ? 'Mở lại ô' : 'Đặt Bảo trì'}</button>`
-            : ''
-        }
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary" data-action="calibrate-bay" data-lot="${lot.id}" data-bay="${bay.id}">Hiệu chuẩn CB</button>
+        <button type="button" class="btn btn-outline-warn" data-action="toggle-maint" data-lot="${lot.id}" data-bay="${bay.id}" data-maint="${bay.fusionState === 'MAINTENANCE' ? '0' : '1'}">${bay.fusionState === 'MAINTENANCE' ? 'Mở lại ô' : 'Đặt Bảo trì'}</button>
+        <button type="button" class="btn btn-primary" data-nav="sensors">${TPK.ic('sensor', 'ic-sm')} Mở Cảm biến &amp; LPR</button>
         <button type="button" class="btn btn-secondary" data-action="close-modal">Đóng</button>
       </div>
     `);
@@ -363,7 +398,7 @@
     }, 10000);
   }
 
-  function renderPageHeroStrip(route, activeNav, state, user, isAdmin) {
+  function renderPageHeroStrip(route, activeNav, state, user, isAdmin, ui) {
     const allBays = state.lots.flatMap((l) => l.bays);
     const availCount = allBays.filter((b) => b.fusionState === 'AVAILABLE').length;
     const onlineLots = state.lots.filter((l) => l.status === 'ONLINE').length;
@@ -371,6 +406,7 @@
     const activeSession = !isAdmin ? TPK.Engine.getActiveSessionForUser(user) : null;
     const totalCams = state.lots.flatMap((l) => l.cameras).length;
     const customerCount = state.users.filter((u) => u.role !== 'admin').length;
+    const activeVouchers = state.vouchers.filter((v) => v.active).length;
 
     const metaMap = isAdmin
       ? {
@@ -394,10 +430,15 @@
             desc: 'Quản lý tài khoản khách hàng, số dư Ví Toyota Pay, xuất báo cáo CSV và đánh giá chất lượng dịch vụ.',
             pillsHtml: `<span class="pill pill-primary">${customerCount} chủ xe</span><span class="pill pill-warn">${state.feedback.length} đánh giá</span>`
           },
+          rewards: {
+            kicker: 'ADMIN NOC · CHƯƠNG TRÌNH ƯU ĐÃI & VOUCHER',
+            desc: 'Phát hành mã khuyến mãi Toyota Club, quản lý danh sách voucher đang hoạt động và gửi thông báo tới chủ xe.',
+            pillsHtml: `<span class="pill pill-primary tabular">${activeVouchers} mã đang chạy</span><span class="pill pill-ok">Tự động áp dụng tại LPR</span>`
+          },
           profile: {
-            kicker: 'ADMIN NOC · HỒ SƠ QUẢN TRỊ',
-            desc: 'Cập nhật thông tin định danh LPR, biển số xe, thẻ RFID dự phòng và giao diện hiển thị.',
-            pillsHtml: `<span class="pill pill-primary">${TPK.escHtml(user.vehicleModel)}</span><span class="pill mono">${TPK.escHtml(user.plate)}</span>`
+            kicker: 'ADMIN NOC · HỒ SƠ QUẢN TRỊ & HỆ THỐNG',
+            desc: 'Quản lý tài khoản điều hành, phân quyền RBAC, khóa API phần cứng IoT và trạng thái đồng bộ Backend.',
+            pillsHtml: `<span class="pill pill-primary">RBAC: ADMIN</span><span class="pill pill-ok">${TPK.escHtml((ui && ui.connectionMode) || 'IoT Engine')}</span>`
           }
         }
       : {
@@ -457,8 +498,13 @@
     appEl.hidden = false;
 
     const isAdmin = user.role === 'admin';
-    appEl.className = `app ${isAdmin ? 'role-admin' : 'role-customer'} ${ui.mobilePreview ? 'is-mobile' : ''}`;
-    document.body.classList.toggle('mobile-preview', Boolean(ui.mobilePreview));
+    if (isAdmin && ui.mobilePreview) {
+      ui.mobilePreview = false;
+    }
+    appEl.className = isAdmin
+      ? 'app role-admin admin-shell'
+      : `app role-customer ${ui.mobilePreview ? 'is-mobile' : ''}`;
+    document.body.classList.toggle('mobile-preview', !isAdmin && Boolean(ui.mobilePreview));
 
     const navItems = isAdmin ? ADMIN_NAV : CUSTOMER_NAV;
     let route = getRoute();
@@ -470,8 +516,11 @@
     }
     const activeNav =
       navItems.find((item) => item.id === route) ||
-      (route === 'profile' ? { id: 'profile', label: isAdmin ? 'Tài khoản quản trị' : 'Tài khoản' } : navItems[0]);
+      (route === 'profile' ? { id: 'profile', label: isAdmin ? 'Hồ sơ & Hệ thống' : 'Tài khoản' } : navItems[0]);
     const openAlerts = state.alerts.filter((a) => a.status !== 'RESOLVED').length;
+    const allBays = state.lots.flatMap((l) => l.bays);
+    const availCount = allBays.filter((b) => b.fusionState === 'AVAILABLE').length;
+    const onlineLots = state.lots.filter((l) => l.status === 'ONLINE').length;
     const initials = user.name.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase();
     const shortName = user.name.trim().split(/\s+/).pop() || user.name;
 
@@ -506,65 +555,7 @@
     const isFullBleedHome = !isAdmin && route === 'home';
     const hasOwnHero = isFullBleedHome || (isAdmin && route === 'home');
 
-    appEl.innerHTML = `
-      <header class="topnav" id="mainTopnav">
-        <div class="topnav-inner">
-          <div class="topnav-left">
-            <button type="button" class="icon-btn mobile-avatar-btn" data-nav="profile" title="Tài khoản">${TPK.escHtml(initials)}</button>
-            <div class="brand-lockup" style="cursor:pointer" data-nav="home">
-              <div class="brand-badge" style="width:44px;height:32px;padding:4px 5px;border-radius:10px">${TPK.toyotaEmblem(19)}</div>
-              <div style="min-width:0">
-                <div class="brand-name" style="font-size:15px">Toyota SmartPark</div>
-              </div>
-            </div>
-          </div>
-
-          <nav class="topnav-links" aria-label="Menu chính">
-            ${topNavHtml}
-          </nav>
-
-          <div class="topnav-right">
-            <div class="topnav-hotline" title="Tổng đài hỗ trợ bãi đỗ 24/7">
-              <span class="hotline-circle">${TPK.ic('phone', 'ic-sm')}</span>
-              <div class="hotline-meta">
-                <span class="hotline-lbl">Hotline</span>
-                <strong class="hotline-num mono">1900 8868</strong>
-              </div>
-            </div>
-
-            <span class="pill pill-ok live-pill" style="font-size:11.5px">
-              <span class="pulse-dot"></span>
-              <span class="live-pill-text">Trực tiếp</span>
-            </span>
-
-            <div class="appbar-actions">
-              <button type="button" class="icon-btn ${ui.mobilePreview ? 'is-active' : ''}" data-action="toggle-mobile" title="Xem dạng điện thoại">${TPK.ic('phone')}</button>
-              <button type="button" class="icon-btn" data-action="toggle-theme" title="Đổi giao diện sáng/tối">${TPK.ic(ui.theme === 'dark' ? 'sun' : 'moon')}</button>
-              <button type="button" class="icon-btn" data-action="toggle-drawer" title="Thông báo">
-                ${TPK.ic('bell')}
-                ${state.notices.length ? `<span class="badge-dot">${state.notices.length}</span>` : ''}
-              </button>
-            </div>
-
-            <div class="topnav-account">
-              <button type="button" class="account-chip ${route === 'profile' ? 'is-active' : ''}" data-nav="profile" title="Thông tin tài khoản">
-                <span class="account-avatar">${TPK.escHtml(initials)}</span>
-                <span class="account-name">${TPK.escHtml(shortName)}</span>
-              </button>
-              <button type="button" class="icon-btn logout-mini-btn" data-action="logout" title="Đăng xuất">
-                ${TPK.ic('logout', 'ic-sm')}
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div class="main-col">
-        <main class="view-body ${isFullBleedHome ? 'is-fullbleed' : 'page-shell'}">
-          ${hasOwnHero ? bodyHtml : `${renderPageHeroStrip(route, activeNav, state, user, isAdmin)}${bodyHtml}`}
-        </main>
-      </div>
-
+    const mobileNavHtml = `
       <nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
         ${mobileTabs
           .map((t) =>
@@ -581,6 +572,186 @@
           .join('')}
       </nav>
     `;
+
+    if (isAdmin) {
+      const adminGroups = ['Giám sát trực tiếp', 'Phần cứng & An ninh', 'Quản lý & Hệ thống'];
+      const sidebarGroupsHtml = adminGroups
+        .map((grp) => {
+          const items = navItems.filter((it) => it.group === grp);
+          const extraProfile =
+            grp === 'Quản lý & Hệ thống'
+              ? `<button type="button" class="admin-nav-btn ${route === 'profile' ? 'is-active' : ''}" data-nav="profile">
+                  <span class="admin-nav-left">${TPK.ic('wrench', 'ic-sm')} <span>Hồ sơ &amp; Hệ thống</span></span>
+                </button>`
+              : '';
+          return `<div class="admin-nav-group">
+            <div class="admin-nav-label">${grp}</div>
+            ${items
+              .map((item) => {
+                const badge = item.badgeKey === 'openAlerts' && openAlerts > 0 ? `<span class="nav-badge">${openAlerts}</span>` : '';
+                return `<button type="button" class="admin-nav-btn ${item.id === route ? 'is-active' : ''}" data-nav="${item.id}">
+                  <span class="admin-nav-left">${TPK.ic(item.icon, 'ic-sm')} <span>${item.label}</span></span>
+                  ${badge}
+                </button>`;
+              })
+              .join('')}
+            ${extraProfile}
+          </div>`;
+        })
+        .join('');
+
+      appEl.innerHTML = `
+        <aside class="admin-sidebar" aria-label="Điều hướng quản trị NOC">
+          <div class="admin-sidebar-top">
+            <div class="admin-sidebar-brand" data-nav="home">
+              <div class="brand-badge" style="width:44px;height:32px;padding:4px 5px;border-radius:10px">${TPK.toyotaEmblem(19)}</div>
+              <div style="min-width:0">
+                <div class="brand-name" style="font-size:15px">TOYOTA NOC</div>
+                <div class="admin-role-tag">ADMIN CONTROL ROOM</div>
+              </div>
+            </div>
+
+            <nav class="admin-nav-sections" aria-label="Nghiệp vụ quản trị">
+              ${sidebarGroupsHtml}
+            </nav>
+          </div>
+
+          <div class="admin-sidebar-footer">
+            <div class="admin-sys-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <span class="muted" style="font-size:11px;font-weight:700">HỆ THỐNG GATEWAY</span>
+                <span class="pill pill-ok" style="padding:2px 7px;font-size:10.5px"><span class="pulse-dot"></span> ${onlineLots}/${state.lots.length} ON</span>
+              </div>
+              <div style="font-size:12px;margin-top:6px;display:flex;justify-content:space-between">
+                <span class="muted">Cảm biến kép</span>
+                <strong class="tabular">${allBays.length} node · ${availCount} trống</strong>
+              </div>
+              <div style="font-size:11.5px;margin-top:3px;display:flex;justify-content:space-between">
+                <span class="muted">Đồng bộ</span>
+                <strong class="mono text-primary">${TPK.escHtml(ui.connectionMode || 'IoT Engine')}</strong>
+              </div>
+            </div>
+
+            <div class="admin-operator-row">
+              <button type="button" class="account-chip ${route === 'profile' ? 'is-active' : ''}" style="flex:1;min-width:0;justify-content:flex-start" data-nav="profile" title="Hồ sơ &amp; Hệ thống Admin">
+                <span class="account-avatar">${TPK.escHtml(initials)}</span>
+                <span style="min-width:0;text-align:left">
+                  <span style="display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${TPK.escHtml(user.name)}</span>
+                  <span class="muted" style="display:block;font-size:10.5px;font-weight:500">Quản trị viên NOC</span>
+                </span>
+              </button>
+              <button type="button" class="icon-btn logout-mini-btn" data-action="logout" title="Đăng xuất Quản trị">
+                ${TPK.ic('logout', 'ic-sm')}
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="admin-workspace">
+          <header class="admin-topbar" id="mainTopnav">
+            <div class="admin-topbar-left">
+              <button type="button" class="icon-btn mobile-avatar-btn" data-nav="profile" title="Hồ sơ Admin">${TPK.escHtml(initials)}</button>
+              <div class="admin-breadcrumb">
+                <span class="admin-bc-root">ADMIN NOC</span>
+                <span class="muted">/</span>
+                <strong class="admin-bc-curr">${TPK.escHtml(activeNav.label)}</strong>
+              </div>
+              <select class="select admin-lot-select" data-action="select-lot-dropdown" aria-label="Chọn bãi đỗ đang điều phối">
+                ${state.lots.map((l) => `<option value="${l.id}" ${l.id === state.selectedLotId ? 'selected' : ''}>${TPK.escHtml(l.name)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="admin-topbar-right">
+              <span class="pill pill-ok live-pill" style="font-size:11.5px">
+                <span class="pulse-dot"></span>
+                <span class="live-pill-text">${availCount}/${allBays.length} ô trống</span>
+              </span>
+              ${
+                openAlerts > 0
+                  ? `<button type="button" class="pill pill-danger" data-nav="operations" title="Xem sự cố đang mở" style="cursor:pointer">${openAlerts} cảnh báo mở</button>`
+                  : `<span class="pill pill-ok" style="font-size:11.5px">An ninh ổn định</span>`
+              }
+              <div class="appbar-actions">
+                <button type="button" class="icon-btn" data-action="toggle-theme" title="Đổi giao diện sáng/tối">${TPK.ic(ui.theme === 'dark' ? 'sun' : 'moon')}</button>
+                <button type="button" class="icon-btn" data-action="toggle-drawer" title="Thông báo hệ thống">
+                  ${TPK.ic('bell')}
+                  ${state.notices.length ? `<span class="badge-dot">${state.notices.length}</span>` : ''}
+                </button>
+                <button type="button" class="icon-btn ${route === 'profile' ? 'is-active' : ''}" data-nav="profile" title="Hồ sơ &amp; Hệ thống">${TPK.ic('wrench', 'ic-sm')}</button>
+              </div>
+            </div>
+          </header>
+
+          <main class="view-body page-shell admin-main">
+            ${hasOwnHero ? bodyHtml : `${renderPageHeroStrip(route, activeNav, state, user, isAdmin, ui)}${bodyHtml}`}
+          </main>
+        </div>
+
+        ${mobileNavHtml}
+      `;
+    } else {
+      appEl.innerHTML = `
+        <header class="topnav" id="mainTopnav">
+          <div class="topnav-inner">
+            <div class="topnav-left">
+              <button type="button" class="icon-btn mobile-avatar-btn" data-nav="profile" title="Tài khoản">${TPK.escHtml(initials)}</button>
+              <div class="brand-lockup" style="cursor:pointer" data-nav="home">
+                <div class="brand-badge" style="width:44px;height:32px;padding:4px 5px;border-radius:10px">${TPK.toyotaEmblem(19)}</div>
+                <div style="min-width:0">
+                  <div class="brand-name" style="font-size:15px">Toyota SmartPark</div>
+                </div>
+              </div>
+            </div>
+
+            <nav class="topnav-links" aria-label="Menu chính">
+              ${topNavHtml}
+            </nav>
+
+            <div class="topnav-right">
+              <div class="topnav-hotline" title="Tổng đài hỗ trợ bãi đỗ 24/7">
+                <span class="hotline-circle">${TPK.ic('phone', 'ic-sm')}</span>
+                <div class="hotline-meta">
+                  <span class="hotline-lbl">Hotline</span>
+                  <strong class="hotline-num mono">1900 8868</strong>
+                </div>
+              </div>
+
+              <span class="pill pill-ok live-pill" style="font-size:11.5px">
+                <span class="pulse-dot"></span>
+                <span class="live-pill-text">Trực tiếp</span>
+              </span>
+
+              <div class="appbar-actions">
+                <button type="button" class="icon-btn ${ui.mobilePreview ? 'is-active' : ''}" data-action="toggle-mobile" title="Xem dạng điện thoại">${TPK.ic('phone')}</button>
+                <button type="button" class="icon-btn" data-action="toggle-theme" title="Đổi giao diện sáng/tối">${TPK.ic(ui.theme === 'dark' ? 'sun' : 'moon')}</button>
+                <button type="button" class="icon-btn" data-action="toggle-drawer" title="Thông báo">
+                  ${TPK.ic('bell')}
+                  ${state.notices.length ? `<span class="badge-dot">${state.notices.length}</span>` : ''}
+                </button>
+              </div>
+
+              <div class="topnav-account">
+                <button type="button" class="account-chip ${route === 'profile' ? 'is-active' : ''}" data-nav="profile" title="Thông tin tài khoản">
+                  <span class="account-avatar">${TPK.escHtml(initials)}</span>
+                  <span class="account-name">${TPK.escHtml(shortName)}</span>
+                </button>
+                <button type="button" class="icon-btn logout-mini-btn" data-action="logout" title="Đăng xuất">
+                  ${TPK.ic('logout', 'ic-sm')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="main-col">
+          <main class="view-body ${isFullBleedHome ? 'is-fullbleed' : 'page-shell'}">
+            ${hasOwnHero ? bodyHtml : `${renderPageHeroStrip(route, activeNav, state, user, isAdmin, ui)}${bodyHtml}`}
+          </main>
+        </div>
+
+        ${mobileNavHtml}
+      `;
+    }
     renderDrawer();
     setupScrollEffects();
   }
@@ -707,6 +878,7 @@
       const navEl = e.target.closest('[data-nav]');
       if (navEl) {
         const target = navEl.getAttribute('data-nav');
+        closeModal();
         if (target === 'lots') TPK.Engine.markChecklist('lots');
         if (target === 'lpr') TPK.Engine.markChecklist('lpr');
         if (target === 'wallet') TPK.Engine.markChecklist('wallet');

@@ -87,14 +87,102 @@
         .join('');
 
       const lotHist = state.telemetryHistory[selectedLot.id] || [];
+      const availPct = Math.round((totalAvail / Math.max(1, selectedLot.bays.length)) * 100);
+
+      const mapTitle = isAdmin ? 'Bản đồ giám sát mạng lưới IoT' : 'Bản đồ bãi đỗ Toyota gần bạn';
+      const mapSub = isAdmin
+        ? 'Theo dõi sức khỏe Gateway, mật độ lấp đầy và chọn trạm cần điều phối'
+        : 'Chọn một bãi đỗ Toyota để xem ô trống và đặt giữ chỗ ngay';
+
+      const rightSummaryBody = isAdmin
+        ? `
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Trống</span><strong class="tabular text-ok">${totalAvail} ô</strong></div>
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Đang đỗ</span><strong class="tabular text-danger">${totalOcc} ô</strong></div>
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Giữ chỗ</span><strong class="tabular text-warn">${totalRes} ô</strong></div>
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Lỗi / Bảo trì</span><strong class="tabular">${totalFault} ô</strong></div>
+          </div>
+          <div style="margin-top:12px">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Tín hiệu hợp nhất Từ trường + Siêu âm</div>
+            ${TPK.renderDualSensorChart(lotHist)}
+          </div>
+          <div class="barrier-quick-grid" style="margin-top:10px">
+            ${[camIn, camOut]
+              .map(
+                (cam, idx) => `<div class="barrier-quick-box">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <strong class="mono" style="font-size:11.5px">${cam.id} (${idx === 0 ? 'Vào' : 'Ra'})</strong>
+                    <span class="pill ${cam.barrier === 'OPEN' ? 'pill-ok' : cam.barrier === 'JAMMED' ? 'pill-warn' : cam.barrier === 'LOCKED' ? 'pill-danger' : ''}" style="padding:1px 7px;font-size:10px">${cam.barrier}</span>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-outline-ok btn-xs" data-action="barrier-ctrl" data-lot="${selectedLot.id}" data-cam="${cam.id}" data-bact="OPEN">Mở</button>
+                    <button type="button" class="btn btn-secondary btn-xs" data-action="barrier-ctrl" data-lot="${selectedLot.id}" data-cam="${cam.id}" data-bact="CLOSED">Đóng</button>
+                    <button type="button" class="btn btn-outline-danger btn-xs" data-action="barrier-ctrl" data-lot="${selectedLot.id}" data-cam="${cam.id}" data-bact="LOCKED">Khóa</button>
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        `
+        : `
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Còn trống</span><strong class="tabular text-ok">${totalAvail} ô</strong></div>
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Có xe</span><strong class="tabular text-danger">${totalOcc} ô</strong></div>
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Đã giữ chỗ</span><strong class="tabular text-warn">${totalRes} ô</strong></div>
+            <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Tạm khóa</span><strong class="tabular">${totalFault} ô</strong></div>
+          </div>
+          <div class="driver-lot-overview" style="margin-top:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+              <span class="muted" style="font-weight:600">Độ trống bãi hiện tại</span>
+              <strong class="tabular text-ok">${availPct}% (${totalAvail}/${selectedLot.bays.length} ô)</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${availPct}%"></div></div>
+            <div class="list-row" style="padding:8px 10px;background:var(--surface-solid)"><span class="muted" style="font-size:12px">Khoảng cách &amp; Mở cửa</span><strong>${selectedLot.distanceKm} km · 24/7</strong></div>
+            <div class="list-row" style="padding:8px 10px;background:var(--surface-solid)"><span class="muted" style="font-size:12px">Giá đỗ giờ đầu</span><strong>${TPK.fmtMoney(state.config.firstHourFee)} · Giảm -${state.config.toyotaDiscountPct}% Toyota</strong></div>
+          </div>
+        `;
+
+      const schematicSub = isAdmin
+        ? 'Chạm từng ô để hiệu chuẩn cảm biến ΔB (µT) / siêu âm (cm) hoặc khóa bảo trì'
+        : 'Chạm vào từng ô trống màu Xanh để đặt giữ chỗ trước hoặc xem vị trí dẫn đường';
+
+      const gateStripHtml = isAdmin
+        ? `
+          <div class="gate-pill">
+            ${TPK.ic('camera', 'ic-sm')}
+            <span><strong>${camIn.id}</strong> (Vào) · Barrier: <strong class="${camIn.barrier === 'OPEN' ? 'text-ok' : camIn.barrier === 'JAMMED' ? 'text-warn' : ''}">${camIn.barrier}</strong></span>
+          </div>
+          <div class="gate-pill">
+            <span>Gateway: <strong class="${selectedLot.status === 'ONLINE' ? 'text-ok' : 'text-danger'}">${selectedLot.gatewayLatencyMs} ms</strong></span>
+            <span>· OCR gần nhất: <strong class="mono">${camIn.lastPlate}</strong> (${camIn.lastConf}%)</span>
+          </div>
+          <div class="gate-pill">
+            ${TPK.ic('camera', 'ic-sm')}
+            <span><strong>${camOut.id}</strong> (Ra) · Barrier: <strong class="${camOut.barrier === 'OPEN' ? 'text-ok' : camOut.barrier === 'JAMMED' ? 'text-warn' : ''}">${camOut.barrier}</strong></span>
+          </div>
+        `
+        : `
+          <div class="gate-pill">
+            ${TPK.ic('camera', 'ic-sm')}
+            <span>Cổng vào <strong>AI LPR</strong> · Tự động mở Barrier</span>
+          </div>
+          <div class="gate-pill">
+            <span class="pulse-dot"></span>
+            <span>Còn <strong class="text-ok tabular">${totalAvail}/${selectedLot.bays.length} ô</strong> sẵn sàng đón xe</span>
+          </div>
+          <div class="gate-pill">
+            ${TPK.ic('wallet', 'ic-sm')}
+            <span>Cổng ra · Thanh toán tự động <strong>Toyota Pay</strong></span>
+          </div>
+        `;
 
       return `
         <div class="bento-2-wide">
           <div class="card">
             <div class="card-head">
               <div>
-                <h3 class="card-title">${TPK.ic('map')} Bản đồ mạng lưới Toyota SmartPark</h3>
-                <p class="card-sub">Chọn một bãi đỗ Toyota để xem sơ đồ cảm biến kép trực tiếp</p>
+                <h3 class="card-title">${TPK.ic('map')} ${mapTitle}</h3>
+                <p class="card-sub">${mapSub}</p>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" data-action="locate-me">${TPK.ic('bolt', 'ic-sm')} Vị trí của tôi</button>
             </div>
@@ -119,23 +207,14 @@
                 </div>
                 <span class="pill ${selectedLot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${selectedLot.status === 'ONLINE' ? 'Hoạt động' : 'Mất kết nối'}</span>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
-                <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Trống</span><strong class="tabular text-ok">${totalAvail} ô</strong></div>
-                <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Đang đỗ</span><strong class="tabular text-danger">${totalOcc} ô</strong></div>
-                <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Giữ chỗ</span><strong class="tabular text-warn">${totalRes} ô</strong></div>
-                <div class="list-row" style="padding:10px"><span class="muted" style="font-size:12px">Lỗi / Bảo trì</span><strong class="tabular">${totalFault} ô</strong></div>
-              </div>
-            </div>
-            <div>
-              <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Tín hiệu hợp nhất Từ trường + Siêu âm</div>
-              ${TPK.renderDualSensorChart(lotHist)}
+              ${rightSummaryBody}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               ${
                 isAdmin
-                  ? `<button type="button" class="btn btn-primary btn-full" data-nav="operations">${TPK.ic('shield', 'ic-sm')} Điều khiển &amp; Sửa chữa trạm</button>`
+                  ? `<button type="button" class="btn btn-primary btn-full" data-nav="operations">${TPK.ic('shield', 'ic-sm')} Trung tâm Sự cố &amp; Playbook</button>`
                   : `<button type="button" class="btn btn-primary" style="flex:1" data-action="quick-reserve" data-lot="${selectedLot.id}">${TPK.ic('check', 'ic-sm')} Giữ chỗ nhanh</button>
-                     <button type="button" class="btn btn-secondary" data-nav="lpr">${TPK.ic('camera', 'ic-sm')} Cổng LPR</button>`
+                     <button type="button" class="btn btn-secondary" data-nav="lpr">${TPK.ic('camera', 'ic-sm')} Vào cổng LPR</button>`
               }
             </div>
           </div>
@@ -145,9 +224,15 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">${TPK.ic('sensor')} Sơ đồ ${selectedLot.bays.length} ô đỗ thông minh — ${TPK.escHtml(selectedLot.shortName)}</h3>
-              <p class="card-sub">Chạm vào từng ô để xem thông số cảm biến từ trường ΔB (µT) &amp; siêu âm (cm) hoặc đặt chỗ</p>
+              <p class="card-sub">${schematicSub}</p>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              ${
+                isAdmin
+                  ? `<button type="button" class="btn btn-secondary btn-xs" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="CALIBRATE_BAYS">Hiệu chuẩn CB</button>
+                     <button type="button" class="btn btn-outline-ok btn-xs" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="RESTORE_ALL">Khôi phục trạm</button>`
+                  : ''
+              }
               <span class="pill pill-ok">Xanh: Trống</span>
               <span class="pill pill-danger">Đỏ: Có xe</span>
               <span class="pill pill-warn">Vàng: Giữ chỗ / Lệch CB</span>
@@ -156,18 +241,7 @@
 
           <div class="schematic-wrap">
             <div class="gate-strip">
-              <div class="gate-pill">
-                ${TPK.ic('camera', 'ic-sm')}
-                <span><strong>${camIn.id}</strong> (Vào) · Barrier: <strong class="${camIn.barrier === 'OPEN' ? 'text-ok' : camIn.barrier === 'JAMMED' ? 'text-warn' : ''}">${camIn.barrier}</strong></span>
-              </div>
-              <div class="gate-pill">
-                <span>Gateway: <strong class="${selectedLot.status === 'ONLINE' ? 'text-ok' : 'text-danger'}">${selectedLot.gatewayLatencyMs} ms</strong></span>
-                <span>· OCR gần nhất: <strong class="mono">${camIn.lastPlate}</strong> (${camIn.lastConf}%)</span>
-              </div>
-              <div class="gate-pill">
-                ${TPK.ic('camera', 'ic-sm')}
-                <span><strong>${camOut.id}</strong> (Ra) · Barrier: <strong class="${camOut.barrier === 'OPEN' ? 'text-ok' : camOut.barrier === 'JAMMED' ? 'text-warn' : ''}">${camOut.barrier}</strong></span>
-              </div>
+              ${gateStripHtml}
             </div>
 
             <div class="driving-lane">

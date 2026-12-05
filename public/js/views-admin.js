@@ -606,7 +606,11 @@
         <div class="bento-2">
           <div class="card">
             <div class="card-head">
-              <h3 class="card-title">${TPK.ic('gift')} Phát hành mã ưu đãi Toyota Club</h3>
+              <div>
+                <h3 class="card-title">${TPK.ic('gift')} Phát hành mã ưu đãi Toyota Club</h3>
+                <p class="card-sub">Tạo mã giảm giá cố định hoặc phần trăm áp dụng ngay khi qua cổng LPR</p>
+              </div>
+              <span class="pill pill-primary">Khuyến mãi</span>
             </div>
             <form id="createVoucherForm">
               <div class="bento-2" style="gap:10px">
@@ -629,7 +633,11 @@
 
           <div class="card">
             <div class="card-head">
-              <h3 class="card-title">${TPK.ic('book')} Danh sách Voucher đang hoạt động (${state.vouchers.length})</h3>
+              <div>
+                <h3 class="card-title">${TPK.ic('book')} Danh sách Voucher đang hoạt động (${state.vouchers.length})</h3>
+                <p class="card-sub">Phát thông báo tức thì tới ứng dụng khách hàng Toyota</p>
+              </div>
+              <span class="pill pill-ok tabular">${state.vouchers.filter((v) => v.active).length} đang bật</span>
             </div>
             <div class="list-stack">
               ${state.vouchers
@@ -669,7 +677,113 @@
     },
 
     profile(state, user) {
-      return TPK.CustomerViews.profile(state, user);
+      const ui = TPK.Engine.getUi();
+      const initials = user.name.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase();
+      const openAlerts = state.alerts.filter((a) => a.status !== 'RESOLVED').length;
+
+      return `
+        <div class="bento-2">
+          <div class="card" style="display:flex;flex-direction:column;gap:18px">
+            <div style="display:flex;align-items:center;gap:14px">
+              <div class="avatar" style="width:58px;height:58px;font-size:20px;border-radius:18px">${TPK.escHtml(initials)}</div>
+              <div>
+                <h3 style="font-size:20px;font-weight:800">${TPK.escHtml(user.name)}</h3>
+                <div class="muted" style="font-size:13px">${TPK.escHtml(user.email)} · ${TPK.escHtml(user.phone)}</div>
+                <span class="pill pill-primary" style="margin-top:6px">ADMIN NOC · TOÀN QUYỀN RBAC</span>
+              </div>
+            </div>
+
+            <div class="bento-3" style="gap:10px">
+              <div class="list-row" style="flex-direction:column;align-items:flex-start;padding:10px"><span class="muted" style="font-size:11px">Vai trò</span><strong>Quản trị NOC</strong></div>
+              <div class="list-row" style="flex-direction:column;align-items:flex-start;padding:10px"><span class="muted" style="font-size:11px">Trạm phụ trách</span><strong>${state.lots.length} bãi</strong></div>
+              <div class="list-row" style="flex-direction:column;align-items:flex-start;padding:10px"><span class="muted" style="font-size:11px">Cảnh báo mở</span><strong class="${openAlerts ? 'text-danger' : 'text-ok'}">${openAlerts}</strong></div>
+            </div>
+
+            <form id="profileForm">
+              <input type="hidden" name="plate" value="${TPK.escHtml(user.plate || 'NOC-ADMIN')}" />
+              <input type="hidden" name="vehicleModel" value="${TPK.escHtml(user.vehicleModel || 'NOC Control Unit')}" />
+              <div class="field"><label>Họ và tên quản trị viên</label><input class="input" name="name" value="${TPK.escHtml(user.name)}" required /></div>
+              <div class="bento-2" style="gap:10px">
+                <div class="field"><label>Số điện thoại trực NOC</label><input class="input" name="phone" value="${TPK.escHtml(user.phone)}" required /></div>
+                <div class="field"><label>Email quản trị</label><input class="input" name="email" value="${TPK.escHtml(user.email)}" required /></div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Lưu hồ sơ quản trị</button>
+            </form>
+
+            <div>
+              <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">Quyền hạn quản trị viên (RBAC)</div>
+              <div class="list-stack" style="gap:8px">
+                <div class="list-row" style="padding:9px 12px"><span style="font-size:12.5px">Điều khiển Barrier &amp; 6 Camera AI LPR</span><span class="pill pill-ok">Cho phép</span></div>
+                <div class="list-row" style="padding:9px 12px"><span style="font-size:12.5px">Hiệu chuẩn 24 node cảm biến &amp; Cấu hình bảng giá</span><span class="pill pill-ok">Cho phép</span></div>
+                <div class="list-row" style="padding:9px 12px"><span style="font-size:12.5px">Quản lý khách hàng, cộng ví &amp; Xuất CSV</span><span class="pill pill-ok">Cho phép</span></div>
+                <div class="list-row" style="padding:9px 12px"><span style="font-size:12.5px">Cổng REST API IoT &amp; Playbook xử lý sự cố</span><span class="pill pill-ok">Cho phép</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:20px">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">${TPK.ic('sensor')} Trạng thái Backend &amp; Kết nối IoT</h3>
+                  <p class="card-sub">Thông số máy chủ thời gian thực và khóa API phần cứng</p>
+                </div>
+                <span class="pill pill-ok">${ui.serverBacked ? 'Realtime Active' : 'Local Mode'}</span>
+              </div>
+              <div class="list-stack">
+                <div class="list-row">
+                  <span>Chế độ đồng bộ</span>
+                  <strong class="mono text-primary">${TPK.escHtml(ui.connectionMode || 'IoT Engine')}</strong>
+                </div>
+                <div class="list-row">
+                  <span>Luồng sự kiện Realtime SSE</span>
+                  <span class="pill ${ui.serverBacked ? 'pill-ok' : 'pill-warn'}">${ui.serverBacked ? 'Đang hoạt động' : 'Chế độ xem cục bộ'}</span>
+                </div>
+                <div class="list-row">
+                  <span>Revision dữ liệu đồng bộ</span>
+                  <strong class="mono">#${ui.lastRevision || 0}</strong>
+                </div>
+                <div class="list-row">
+                  <div>
+                    <div style="font-weight:600">API Key phần cứng IoT</div>
+                    <div class="muted" style="font-size:11.5px">Header <code class="mono">X-API-Key</code> cho mạch ESP32 / Gateway</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <code class="mono" style="font-size:12px;font-weight:700">TPK-IOT-DEMO-2026</code>
+                    <button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="TPK-IOT-DEMO-2026">Sao chép</button>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+                <a class="btn btn-secondary btn-sm" href="/api/docs" target="_blank" rel="noopener">${TPK.ic('book', 'ic-sm')} Mở /api/docs</a>
+                <button type="button" class="btn btn-primary btn-sm" data-nav="sensors">${TPK.ic('bolt', 'ic-sm')} Kiểm thử API IoT</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">${TPK.ic('wrench')} Giao diện Console &amp; Phiên làm việc</h3>
+                  <p class="card-sub">Chỉnh giao diện màn hình điều hành và thao tác phiên đăng nhập</p>
+                </div>
+              </div>
+              <div class="list-stack" style="margin-bottom:14px">
+                <div class="list-row">
+                  <div>
+                    <strong>Giao diện Admin Console (${ui.theme === 'dark' ? 'Tối NOC' : 'Sáng'})</strong>
+                    <div class="muted" style="font-size:12px">Chuyển đổi chế độ hiển thị cho phòng điều hành</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-theme">${ui.theme === 'dark' ? 'Đang bật Tối' : 'Đang bật Sáng'}</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <button type="button" class="btn btn-secondary" data-action="reset-demo">Khôi phục dữ liệu mẫu</button>
+                <button type="button" class="btn btn-outline-danger" style="flex:1" data-action="logout">${TPK.ic('logout', 'ic-sm')} Đăng xuất Quản trị</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
     }
   };
 })();
