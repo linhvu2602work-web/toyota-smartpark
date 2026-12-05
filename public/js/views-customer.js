@@ -209,7 +209,7 @@
           desc: 'Hệ thống bãi đỗ xe thông minh kết hợp cảm biến từ trường, siêu âm 40kHz và nhận diện biển số tự động (LPR).',
           ctaLabel: 'Mở cổng LPR & Vé QR',
           ctaNav: 'lpr',
-          bg: 'assets/hero-parking.jpg'
+          bg: 'assets/hero-lc300.jpg'
         },
         {
           tag: 'NHẬN DIỆN BIỂN SỐ AI LPR',
