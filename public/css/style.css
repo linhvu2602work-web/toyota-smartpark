@@ -794,22 +794,16 @@ html[data-theme="light"] .auth-left {
 
 .auth-brand-slogan {
   margin: 0;
-  max-width: 460px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  animation: authSloganIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-slogan-main {
+  max-width: 100%;
+  white-space: nowrap;
   font-family: var(--font-display);
-  font-size: clamp(19px, 1.85vw, 25px);
+  font-size: clamp(14px, 1.32vw, 19.5px);
   font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.32;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
   color: #F8FAFC;
   text-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+  animation: authSloganIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .auth-slogan-accent {
@@ -819,33 +813,6 @@ html[data-theme="light"] .auth-left {
   color: transparent;
   font-weight: 800;
   filter: drop-shadow(0 0 18px rgba(235, 10, 30, 0.42));
-}
-
-.auth-slogan-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  padding: 6px 18px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-  font-family: var(--font-display);
-  font-size: clamp(14px, 1.25vw, 16.5px);
-  font-weight: 600;
-  letter-spacing: 0.025em;
-  color: rgba(241, 245, 249, 0.95);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-.auth-slogan-sub::before,
-.auth-slogan-sub::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #FF4D5E;
-  box-shadow: 0 0 8px rgba(235, 10, 30, 0.85);
-  flex-shrink: 0;
 }
 
 @keyframes authSloganIn {
@@ -2462,6 +2429,7 @@ html[data-theme="light"] .schematic-wrap {
 }
 
 @media (max-width: 540px) {
+  .auth-brand-slogan { white-space: normal; font-size: 15px; }
   .collage-vertical-stat { display: none; }
   .matrix-6 { grid-template-columns: minmax(0, 1fr); }
   .live-text-full, .live-pill-text { display: none; }
