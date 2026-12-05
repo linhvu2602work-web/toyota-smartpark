@@ -690,7 +690,7 @@ html[data-theme="light"] .auth-left {
   justify-content: space-between;
   color: #FFFFFF;
   background:
-    radial-gradient(520px 360px at 50% 42%, rgba(235, 10, 30, 0.24), transparent 68%),
+    radial-gradient(520px 360px at 50% 48%, rgba(235, 10, 30, 0.24), transparent 68%),
     radial-gradient(560px 420px at 80% 10%, rgba(56, 189, 248, 0.14), transparent 64%),
     linear-gradient(168deg, #151C2D 0%, #24101A 52%, #070A12 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -729,12 +729,13 @@ html[data-theme="light"] .auth-left {
 .auth-logo-stage {
   position: relative;
   z-index: 2;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 12px 0;
+  padding: 12px 0 42px;
 }
 
 .auth-big-logo {

@@ -214,21 +214,6 @@
     if (ui.authMode !== 'register') ui.authMode = 'password';
 
     const totalBays = state.lots.reduce((s, l) => s + l.bays.length, 0);
-    const reviews = state.feedback && state.feedback.length
-      ? state.feedback
-      : [{ userName: 'Phạm Đức Hoàng', vehicleModel: 'Toyota bZ4X EV', plate: '30K-909.68', rating: 5, comment: 'Camera LPR đọc biển xe rất nhanh cả ban đêm, chạy qua cổng chưa đầy 1 giây đã tự động mở Barrier.' }];
-    const reviewIdx = ((ui.authReviewIdx || 0) % reviews.length + reviews.length) % reviews.length;
-    const activeReview = reviews[reviewIdx];
-    const revInitials = String(activeReview.userName || 'KH')
-      .split(' ')
-      .filter(Boolean)
-      .slice(-2)
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase();
-    const revSub = activeReview.vehicleModel
-      ? `${activeReview.vehicleModel} · ${activeReview.plate || ''}`
-      : `Chủ xe Toyota · ${activeReview.plate || ''}`;
 
     let formHtml = '';
     if (ui.authMode === 'password') {
@@ -334,31 +319,6 @@
               <div class="auth-brand-wordmark">TOYOTA</div>
               <div class="auth-brand-divider" aria-hidden="true"><span></span></div>
               <p class="auth-brand-slogan">Khởi đầu hành trình <span class="auth-slogan-accent">thông minh</span> từ từng điểm đỗ</p>
-            </div>
-
-            <div class="auth-review-box">
-              <div class="auth-review-stars">
-                <span>${'★'.repeat(activeReview.rating || 5)}</span>
-                <span class="auth-review-score">4.95/5 · Đánh giá khách hàng</span>
-              </div>
-              <blockquote class="auth-review-quote">“${TPK.escHtml(activeReview.comment)}”</blockquote>
-              <div class="auth-review-foot">
-                <div class="auth-review-author">
-                  <div class="auth-review-avatar">${TPK.escHtml(revInitials)}</div>
-                  <div>
-                    <div class="auth-review-name">${TPK.escHtml(activeReview.userName)}</div>
-                    <div class="auth-review-meta">${TPK.escHtml(revSub)}</div>
-                  </div>
-                </div>
-                <div class="auth-review-dots">
-                  ${reviews
-                    .slice(0, 5)
-                    .map(
-                      (_, idx) => `<button type="button" class="auth-dot ${idx === reviewIdx ? 'is-active' : ''}" data-action="pick-review" data-idx="${idx}" aria-label="Xem đánh giá ${idx + 1}"></button>`
-                    )
-                    .join('')}
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -730,10 +690,6 @@
           break;
         case 'auth-mode':
           ui.authMode = actEl.getAttribute('data-mode') || 'password';
-          renderAuth();
-          break;
-        case 'pick-review':
-          ui.authReviewIdx = Number(actEl.getAttribute('data-idx')) || 0;
           renderAuth();
           break;
         case 'toggle-pw': {
