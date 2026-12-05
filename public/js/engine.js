@@ -4,10 +4,13 @@
 
   const STORAGE_KEY = 'toyota_smartpark_v1';
   const THEME_KEY = 'toyota_smartpark_theme';
+  const CLIENT_ID = 'cli-' + Math.random().toString(36).slice(2, 10);
 
   let state = null;
   let tickTimer = null;
   let simTickCount = 0;
+  let syncDebounceTimer = null;
+  let sseInstance = null;
 
   const ui = {
     theme: 'dark',
@@ -21,6 +24,11 @@
     alertFilter: 'ALL',
     savingsKmPerDay: 25,
     connectionMode: 'IoT Engine',
+    serverBacked: false,
+    authenticated: false,
+    lastRevision: 0,
+    lprPreviewPhoto: null,
+    lastIoTResponse: null,
     lprBusy: false,
     checklistSteps: [
       { id: 'login', title: 'Đăng nhập Toyota SmartPark', desc: 'Truy cập bằng tài khoản Demo hoặc khách mới', route: 'home' },
@@ -49,13 +57,25 @@
       }
     } catch (_) {}
     state = TPK.createSeedData();
-    saveState();
+    saveState({ localOnly: true });
   }
 
-  function saveState() {
+  function scheduleRemoteSync() {
+    if (window.location.protocol === 'file:' || !ui.serverBacked || !ui.authenticated) return;
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(() => {
+      syncDebounceTimer = null;
+      syncRemoteState();
+    }, 300);
+  }
+
+  function saveState(opts) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
+    if (!(opts && opts.localOnly)) {
+      scheduleRemoteSync();
+    }
   }
 
   function notifyListeners(kind) {
@@ -193,52 +213,165 @@
     });
 
     if (simTickCount % 10 === 0) {
-      saveState();
+      saveState({ localOnly: true });
     }
     if (TPK.App && typeof TPK.App.patchLiveElements === 'function') {
       TPK.App.patchLiveElements();
     }
   }
 
-  function probeBackend() {
+  function applyRemoteSnapshot(remoteData) {
+    if (!remoteData || !remoteData.state) return false;
+    const remote = remoteData.state;
+    const prevUserId = state ? state.currentUserId : null;
+    const prevLot = state ? state.selectedLotId : null;
+    const prevBay = state ? state.selectedBayId : null;
+    const prevPass = state ? state.activePass : null;
+    const prevSpending = state ? state.spendingSeries : null;
+    const prevChecklist = state ? state.checklistDone : ['login'];
+
+    const copyKeys = [
+      'lots',
+      'users',
+      'config',
+      'vouchers',
+      'blacklistPlates',
+      'lprLogs',
+      'sessions',
+      'transactions',
+      'feedback',
+      'alerts',
+      'auditLogs',
+      'notices',
+      'playbooks',
+      'revenueSeries',
+      'telemetryHistory',
+      'lastLprResult',
+      'lprStep',
+      'revision'
+    ];
+    copyKeys.forEach((k) => {
+      if (remote[k] !== undefined) state[k] = remote[k];
+    });
+    state.currentUserId = prevUserId && state.users.some((u) => u.id === prevUserId) ? prevUserId : null;
+    if (prevLot && state.lots.some((l) => l.id === prevLot)) state.selectedLotId = prevLot;
+    if (prevBay) state.selectedBayId = prevBay;
+    if (prevPass) state.activePass = prevPass;
+    if (prevSpending) state.spendingSeries = prevSpending;
+    state.checklistDone = Array.isArray(prevChecklist) ? prevChecklist : ['login'];
+
+    ui.lastRevision = Number(remoteData.revision || remote.revision || ui.lastRevision || 1);
+    saveState({ localOnly: true });
+    return true;
+  }
+
+  async function pullRemoteState() {
+    if (window.location.protocol === 'file:' || !ui.serverBacked) return false;
+    try {
+      const res = await fetch('/api/state', { cache: 'no-store', credentials: 'same-origin' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data && data.ok && data.state) {
+        return applyRemoteSnapshot(data);
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function connectSseStream() {
+    if (sseInstance) {
+      try {
+        sseInstance.close();
+      } catch (_) {}
+    }
+    try {
+      const es = new EventSource('/api/stream');
+      sseInstance = es;
+      es.addEventListener('connected', () => {
+        ui.connectionMode = 'SSE Live';
+        notifyListeners('connection');
+      });
+      es.addEventListener('state_sync', (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          if (payload.sourceClientId === CLIENT_ID) return;
+          if (payload.revision && Number(payload.revision) === ui.lastRevision) return;
+        } catch (_) {}
+        pullRemoteState().then((ok) => {
+          if (ok) notifyListeners('sync');
+        });
+      });
+      es.onerror = () => {
+        ui.connectionMode = 'IoT Engine';
+        notifyListeners('connection');
+      };
+    } catch (_) {}
+  }
+
+  async function probeBackend() {
     if (window.location.protocol === 'file:') {
+      ui.serverBacked = false;
       ui.connectionMode = 'IoT Engine';
       return;
     }
-    fetch('/api/health', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.ok && data.mode === 'node-sse') {
-          ui.connectionMode = 'SSE Live';
-          try {
-            const es = new EventSource('/api/stream');
-            es.addEventListener('connected', () => {
-              ui.connectionMode = 'SSE Live';
-              notifyListeners('connection');
-            });
-            es.onerror = () => {
-              ui.connectionMode = 'IoT Engine';
-              notifyListeners('connection');
-            };
-          } catch (_) {}
-          notifyListeners('connection');
-        } else {
-          ui.connectionMode = 'IoT Engine';
-        }
-      })
-      .catch(() => {
+    try {
+      const healthRes = await fetch('/api/health', { cache: 'no-store', credentials: 'same-origin' });
+      const data = healthRes.ok ? await healthRes.json() : null;
+      if (!data || !data.ok || data.mode !== 'node-sse') {
+        ui.serverBacked = false;
         ui.connectionMode = 'IoT Engine';
-      });
+        return;
+      }
+
+      ui.serverBacked = true;
+      ui.connectionMode = 'SSE Live';
+
+      const prevUserId = state.currentUserId;
+      try {
+        const meRes = await fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData && meData.ok) {
+            if (meData.authenticated && meData.user) {
+              ui.authenticated = true;
+              state.currentUserId = meData.user.id;
+            } else {
+              ui.authenticated = false;
+              state.currentUserId = null;
+            }
+          }
+        }
+      } catch (_) {}
+
+      await pullRemoteState();
+      connectSseStream();
+      notifyListeners(prevUserId !== state.currentUserId ? 'auth' : 'sync');
+    } catch (_) {
+      ui.serverBacked = false;
+      ui.connectionMode = 'IoT Engine';
+    }
   }
 
   function syncRemoteState() {
-    if (window.location.protocol === 'file:' || ui.connectionMode !== 'SSE Live') return;
+    if (syncDebounceTimer) {
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = null;
+    }
+    if (window.location.protocol === 'file:' || !ui.serverBacked || !ui.authenticated) return;
     try {
       fetch('/api/state/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state })
-      }).catch(() => {});
+        credentials: 'same-origin',
+        body: JSON.stringify({ clientId: CLIENT_ID, state })
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.ok && data.revision) {
+            ui.lastRevision = Number(data.revision);
+          }
+        })
+        .catch(() => {});
     } catch (_) {}
   }
 
@@ -425,9 +558,162 @@
     return { ok: true, user: guest };
   }
 
+  async function loginWithPasswordAsync(identifier, password) {
+    if (!ui.serverBacked) {
+      return loginWithPassword(identifier, password);
+    }
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ identifier, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: (data && data.error) || 'Đăng nhập thất bại.' };
+      }
+      ui.authenticated = true;
+      await pullRemoteState();
+      state.currentUserId = data.user.id;
+      if (!state.checklistDone.includes('login')) state.checklistDone.push('login');
+      saveState({ localOnly: true });
+      return { ok: true, user: getCurrentUser() || data.user };
+    } catch (err) {
+      return { ok: false, error: 'Lỗi kết nối máy chủ xác thực: ' + err.message };
+    }
+  }
+
+  async function registerAccountAsync(payload) {
+    if (!ui.serverBacked) {
+      return registerAccount(payload);
+    }
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(Object.assign({}, payload, { clientId: CLIENT_ID }))
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: (data && data.error) || 'Đăng ký thất bại.' };
+      }
+      ui.authenticated = true;
+      await pullRemoteState();
+      state.currentUserId = data.user.id;
+      if (!state.checklistDone.includes('login')) state.checklistDone.push('login');
+      saveState({ localOnly: true });
+      return { ok: true, user: getCurrentUser() || data.user };
+    } catch (err) {
+      return { ok: false, error: 'Lỗi kết nối máy chủ đăng ký: ' + err.message };
+    }
+  }
+
   function logout() {
     state.currentUserId = null;
-    saveState();
+    ui.authenticated = false;
+    saveState({ localOnly: true });
+  }
+
+  async function logoutAsync() {
+    logout();
+    if (ui.serverBacked) {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      } catch (_) {}
+    }
+  }
+
+  function setLprPreviewPhoto(dataUrl) {
+    ui.lprPreviewPhoto = dataUrl || null;
+  }
+
+  function clearLprPreviewPhoto() {
+    ui.lprPreviewPhoto = null;
+  }
+
+  async function sendIoTTelemetry(payload) {
+    const lotId = String((payload && payload.lotId) || state.selectedLotId || 'TPK-MYDINH-01').trim();
+    const bayId = String((payload && payload.bayId) || 'A3').trim();
+    const magneticDelta = Number(payload && payload.magneticDelta);
+    const ultrasonicCm = Number(payload && payload.ultrasonicCm);
+    const hasBat = payload && payload.sensorBattery !== undefined && payload.sensorBattery !== null && payload.sensorBattery !== '';
+    const sensorBattery = hasBat ? Number(payload.sensorBattery) : 95;
+
+    if (!Number.isFinite(magneticDelta) || !Number.isFinite(ultrasonicCm)) {
+      return { ok: false, status: 400, error: 'Vui lòng nhập giá trị ΔB (µT) và Siêu âm (cm) hợp lệ.' };
+    }
+
+    if (ui.serverBacked) {
+      try {
+        const res = await fetch('/api/iot/telemetry', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-API-Key': 'TPK-IOT-DEMO-2026'
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            lotId,
+            bayId,
+            magneticDelta,
+            ultrasonicCm,
+            sensorBattery,
+            clientId: CLIENT_ID
+          })
+        });
+        const body = await res.json();
+        ui.lastIoTResponse = { status: res.status, ts: Date.now(), body };
+        if (res.ok && body && body.ok) {
+          await pullRemoteState();
+        }
+        return { ok: Boolean(res.ok && body && body.ok), status: res.status, body, error: body && body.error };
+      } catch (err) {
+        const body = { ok: false, error: err.message };
+        ui.lastIoTResponse = { status: 0, ts: Date.now(), body };
+        return { ok: false, status: 0, body, error: err.message };
+      }
+    }
+
+    const { lot, bay } = getBayById(lotId, bayId);
+    if (!lot || !bay) {
+      const body = { ok: false, error: `Không tìm thấy ô ${bayId} tại ${lotId}.` };
+      ui.lastIoTResponse = { status: 404, ts: Date.now(), body };
+      return { ok: false, status: 404, body, error: body.error };
+    }
+
+    const prevState = bay.fusionState;
+    bay.magneticDelta = Number(magneticDelta.toFixed(1));
+    bay.magneticVal = Number((bay.magneticBase + bay.magneticDelta).toFixed(1));
+    bay.ultrasonicCm = Math.round(ultrasonicCm);
+    bay.sensorBattery = Math.round(sensorBattery);
+    evaluateBayFusion(bay);
+    if (bay.fusionState === 'MISMATCH' && prevState !== 'MISMATCH') {
+      addAlert(
+        lot.id,
+        bay.id,
+        'WARN',
+        `Lệch cảm biến kép từ IoT Gateway tại ô ${bay.id}`,
+        `Node ${bay.id} gửi ΔB=${bay.magneticDelta}µT, Siêu âm=${bay.ultrasonicCm}cm -> MISMATCH.`
+      );
+    }
+    addAudit('IOT_GATEWAY', lot.id, 'IOT_TELEMETRY', `Node ${bay.id}: ΔB=${bay.magneticDelta}µT, d=${bay.ultrasonicCm}cm -> ${bay.fusionState}`);
+    saveState({ localOnly: true });
+
+    const body = {
+      ok: true,
+      mode: 'local-powershell-fallback',
+      lotId: lot.id,
+      bayId: bay.id,
+      magneticDelta: bay.magneticDelta,
+      ultrasonicCm: bay.ultrasonicCm,
+      fusionState: bay.fusionState,
+      ledColor: bay.ledColor,
+      fusionConfidence: bay.fusionConfidence
+    };
+    ui.lastIoTResponse = { status: 200, ts: Date.now(), body };
+    return { ok: true, status: 200, body };
   }
 
   function updateProfile(data) {
@@ -1399,6 +1685,7 @@
     init,
     getState: () => state,
     saveState,
+    pullRemoteState,
     getUi: () => ui,
     setTheme,
     getCurrentUser,
@@ -1408,11 +1695,17 @@
     getBayById,
     markChecklist,
     loginWithPassword,
+    loginWithPasswordAsync,
     sendOtp,
     loginWithOtp,
     registerAccount,
+    registerAccountAsync,
     startGuestTrial,
     logout,
+    logoutAsync,
+    setLprPreviewPhoto,
+    clearLprPreviewPhoto,
+    sendIoTTelemetry,
     updateProfile,
     reserveBay,
     cancelReservation,

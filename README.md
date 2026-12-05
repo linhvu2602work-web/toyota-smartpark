@@ -25,9 +25,10 @@ Dự án kèm sẵn `package.json` và `server.js` (zero-dependency Node.js `>= 
 3. Sau khi build xong, vào **Settings -> Networking -> Generate Domain** để lấy đường dẫn công khai `https://<domain>.up.railway.app`.
 4. Kiểm tra server tại `/api/health` và truy cập ứng dụng tại `/#home`.
 
-Chạy thử trực tiếp bằng Node.js nếu máy đã cài Node `>= 18`:
+Chạy thử & kiểm thử bằng Node.js nếu máy đã cài Node `>= 18`:
 ```bash
 npm start
+npm test
 ```
 
 ---
@@ -51,5 +52,21 @@ npm start
 2. **Nhận diện biển số tự động (AI LPR)**:
    - Mô phỏng pipeline 5 bước trực quan: Chụp ảnh & OCR -> Đối chiếu xe Toyota / Blacklist -> Định tuyến ô / Tính phí -> Xác nhận cảm biến kép -> Đóng/mở thanh chắn Barrier & Thanh toán Ví Toyota Pay.
 3. **2 phân hệ riêng biệt**:
-   - **Khách hàng (4 mục điều hướng chính + Tài khoản góc phải)**: Trang chủ (banner slide & giới thiệu công nghệ), Bản đồ & Sơ đồ bãi 24 ô (gộp quản lý Xe & Cảm biến), Cổng LPR & Vé QR, Thanh toán & Lịch sử (+ Xuất CSV), cùng thẻ Avatar mở Tài khoản & nút Đăng xuất nhanh.
-   - **Admin NOC (5 mục điều hướng chính)**: Tổng quan NOC, Mạng lưới bãi đỗ, Đội cảm biến & 6 Camera LPR, Giám sát & 6 Kịch bản xử lý sự cố (+ Web Siren), Khách hàng & Doanh thu (+ CSV).
+   - **Khách hàng (4 mục điều hướng chính + Tài khoản góc phải)**: Trang chủ (banner slide & giới thiệu công nghệ), Bản đồ & Sơ đồ bãi 24 ô (gộp quản lý Xe & Cảm biến), Cổng LPR & Vé QR (+ tải ảnh biển số thực tế), Thanh toán & Lịch sử (+ Xuất CSV), cùng thẻ Avatar mở Tài khoản & nút Đăng xuất nhanh.
+   - **Admin NOC (5 mục điều hướng chính)**: Tổng quan NOC, Mạng lưới bãi đỗ, Đội cảm biến & 6 Camera LPR (+ bảng kiểm thử REST API IoT trực tiếp), Giám sát & 6 Kịch bản xử lý sự cố (+ Web Siren), Khách hàng & Doanh thu (+ CSV).
+
+---
+
+## 4. Chuẩn Kỹ thuật Phần mềm (Backend API, Bảo mật & Tài liệu)
+
+- **Tài liệu thiết kế đầy đủ**: Xem chi tiết kiến trúc, sơ đồ Mermaid, ERD, đặc tả REST API và hướng dẫn mở rộng tại [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- **Bảo mật & Phân quyền**: Mật khẩu hash bằng `scrypt` + salt ngẫu nhiên (`lib/domain.js`), phiên xác thực HMAC-SHA256 (`HttpOnly` cookie `tpk_session` hoặc `Bearer` token), rate limiting 30 req/phút trên auth, phân quyền RBAC trên `/api/state` & `/api/state/sync`.
+- **REST API & Đồng bộ Realtime đa thiết bị**:
+  - `GET /api/docs` — Đặc tả API JSON trực tuyến.
+  - `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/logout`, `GET /api/auth/me`
+  - `POST /api/iot/telemetry` — Tiếp nhận gói tin từ mạch ESP32/Gateway (`X-API-Key` hoặc phiên Admin).
+  - `POST /api/lpr/event` — Tiếp nhận sự kiện nhận diện biển số từ Camera AI LPR (`IN`/`OUT`).
+  - `GET /api/stream` — Server-Sent Events tự động đẩy `state_sync` xuống mọi trình duyệt đang mở.
+- **Biến môi trường triển khai**:
+  - `PORT` (mặc định `8080`), `DATA_DIR` (mặc định `./data`), `SESSION_SECRET` (khóa ký token), `IOT_API_KEY` (mặc định `TPK-IOT-DEMO-2026`).
+- **Kiểm thử tự động (`node:test`)**: Chạy `npm test` (tệp [`tests/smartpark.test.js`](tests/smartpark.test.js)) trên Node `>= 18`.

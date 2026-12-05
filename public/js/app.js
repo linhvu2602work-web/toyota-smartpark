@@ -724,9 +724,14 @@
           renderApp();
           break;
         case 'logout':
-          TPK.Engine.logout();
+          TPK.Engine.logoutAsync();
           ui.drawerOpen = false;
           renderAuth();
+          break;
+        case 'clear-lpr-photo':
+          TPK.Engine.clearLprPreviewPhoto();
+          toast('Đã xóa ảnh chụp biển số LPR.', 'ok');
+          renderApp();
           break;
         case 'reset-demo':
           TPK.Engine.resetDemoData();
@@ -973,6 +978,22 @@
         state.selectedLotId = target.value;
         TPK.Engine.saveState();
         renderApp();
+      } else if (target && target.id === 'lprPhotoInput' && target.files && target.files[0]) {
+        const file = target.files[0];
+        if (file.size > 3 * 1024 * 1024) {
+          toast('Ảnh vượt quá 3MB, vui lòng chọn ảnh nhỏ hơn.', 'warn');
+          target.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            TPK.Engine.setLprPreviewPhoto(reader.result);
+            toast('Đã nạp ảnh thực tế vào khung Camera AI LPR!', 'ok');
+            renderApp();
+          }
+        };
+        reader.readAsDataURL(file);
       }
     });
 
@@ -1005,9 +1026,10 @@
       const data = Object.fromEntries(fd.entries());
 
       if (form.id === 'loginPasswordForm') {
-        const res = TPK.Engine.loginWithPassword(data.identifier, data.password);
-        if (!res.ok) return toast(res.error, 'danger');
-        showLoginLobby(`Chào mừng ${res.user.name} quay lại Toyota SmartPark!`);
+        TPK.Engine.loginWithPasswordAsync(data.identifier, data.password).then((res) => {
+          if (!res.ok) return toast(res.error, 'danger');
+          showLoginLobby(`Chào mừng ${res.user.name} quay lại Toyota SmartPark!`);
+        });
       } else if (form.id === 'loginOtpForm') {
         const res = TPK.Engine.loginWithOtp(data.phone, data.otp);
         if (!res.ok) return toast(res.error, 'danger');
@@ -1015,11 +1037,12 @@
         navigate('home');
         renderApp();
       } else if (form.id === 'registerForm') {
-        const res = TPK.Engine.registerAccount(data);
-        if (!res.ok) return toast(res.error, 'danger');
-        toast('Tạo tài khoản thành công! Đã tặng 50.000₫ vào ví Toyota Pay.', 'ok');
-        navigate('home');
-        renderApp();
+        TPK.Engine.registerAccountAsync(data).then((res) => {
+          if (!res.ok) return toast(res.error, 'danger');
+          toast('Tạo tài khoản thành công! Đã tặng 50.000₫ vào ví Toyota Pay.', 'ok');
+          navigate('home');
+          renderApp();
+        });
       } else if (form.id === 'lprSimForm') {
         TPK.Engine.simulateLprGate(data, () => renderApp()).then((res) => {
           if (!res.ok) {
@@ -1073,6 +1096,16 @@
         if (!res.ok) return toast(res.error, 'warn');
         toast(`Đã phát hành mã ưu đãi ${String(data.code).toUpperCase()}!`, 'ok');
         renderApp();
+      } else if (form.id === 'iotTelemetryForm') {
+        TPK.Engine.sendIoTTelemetry(data).then((res) => {
+          toast(
+            res.ok
+              ? `IoT API OK (${res.status}): Ô ${data.bayId} -> ${res.body && res.body.fusionState}`
+              : res.error || 'Lỗi gửi gói Telemetry',
+            res.ok ? 'ok' : 'danger'
+          );
+          renderApp();
+        });
       }
     });
 
@@ -1085,7 +1118,17 @@
 
   TPK.App = {
     onEngineEvent(kind) {
-      if (!lobbyActive && (kind === 'barrier' || kind === 'connection')) {
+      if (lobbyActive) return;
+      if (kind === 'auth') {
+        if (TPK.Engine.getCurrentUser()) renderApp();
+        else renderAuth();
+        return;
+      }
+      if (kind === 'barrier' || kind === 'connection' || kind === 'sync') {
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (kind === 'sync' && (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT')) {
+          return;
+        }
         if (TPK.Engine.getCurrentUser()) renderApp();
       }
     },

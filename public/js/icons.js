@@ -70,6 +70,27 @@
 
     const barrierAngle = barrierState === 'OPEN' ? -68 : barrierState === 'JAMMED' ? -22 : 0;
     const barrierColor = barrierState === 'OPEN' ? '#10B981' : barrierState === 'JAMMED' ? '#F59E0B' : '#EB0A1E';
+    const rawPhoto = o.capturedPhoto ? String(o.capturedPhoto) : '';
+    const safePhoto = /^data:image\/[a-z0-9.+-]+;base64,/i.test(rawPhoto) ? rawPhoto : '';
+
+    if (safePhoto) {
+      return `<div class="lpr-hud">
+        <div class="lpr-hud-scan"></div>
+        <div class="lpr-hud-top">
+          <span><span class="pulse-dot" style="margin-right:6px"></span>${camId} · ${dir} · ẢNH THỰC TẾ</span>
+          <span class="mono">${latency} ms · LPR AI</span>
+        </div>
+        <div class="lpr-photo-stage">
+          <img src="${safePhoto}" alt="Ảnh xe qua cổng LPR" />
+          <div class="lpr-photo-bbox" style="border-color:${boxColor}">
+            <span class="lpr-photo-pill" style="background:${boxColor};color:#090D16">${plate} · OCR ${conf}%</span>
+          </div>
+          <div class="lpr-photo-hud" style="color:${isOk ? '#34D399' : '#FBBF24'}">
+            OCR ${conf}% · ${barrierState === 'OPEN' ? 'BARRIER MỞ' : barrierState === 'JAMMED' ? 'BARRIER KẸT' : 'CHỜ LỆNH'}
+          </div>
+        </div>
+      </div>`;
+    }
 
     return `<div class="lpr-hud">
       <div class="lpr-hud-scan"></div>

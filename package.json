@@ -4,7 +4,8 @@
   "description": "Toyota SmartPark — Hệ thống quản lý bãi đỗ xe thông minh sử dụng cảm biến từ trường/siêu âm kết hợp nhận diện biển số tự động (LPR)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/smartpark.test.js"
   },
   "engines": {
     "node": ">=18"

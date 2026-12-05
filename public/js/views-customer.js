@@ -651,6 +651,14 @@
                   : ''
               }
 
+              <div class="field">
+                <label>Ảnh chụp biển số (tùy chọn · Camera / Tệp ảnh)</label>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  <input class="input" type="file" id="lprPhotoInput" accept="image/*" capture="environment" style="flex:1;padding:7px 10px" />
+                  ${TPK.Engine.getUi().lprPreviewPhoto ? '<button type="button" class="btn btn-secondary btn-sm" data-action="clear-lpr-photo">Xóa ảnh</button>' : ''}
+                </div>
+              </div>
+
               <div style="display:flex;gap:10px;flex-wrap:wrap">
                 <button type="submit" class="btn btn-primary" style="flex:1">${TPK.ic('camera', 'ic-sm')} Quét LPR &amp; Mở Barrier</button>
                 <button type="button" class="btn btn-secondary" data-action="gen-qr">${TPK.ic('qr', 'ic-sm')} Tạo vé QR dự phòng</button>
@@ -677,7 +685,7 @@
               <span class="pill ${last.status === 'BLACKLIST' || last.status === 'JAMMED' ? 'pill-danger' : last.status === 'LOW_CONF' ? 'pill-warn' : 'pill-ok'}">${TPK.escHtml(last.status || 'READY')}</span>
             </div>
 
-            ${TPK.renderLprCameraViewport(last)}
+            ${TPK.renderLprCameraViewport(Object.assign({}, last, { capturedPhoto: TPK.Engine.getUi().lprPreviewPhoto }))}
 
             <div class="list-row" style="padding:10px 14px">
               <span style="font-size:12.5px">${TPK.escHtml(last.note || 'Sẵn sàng xử lý xe qua cổng')}</span>

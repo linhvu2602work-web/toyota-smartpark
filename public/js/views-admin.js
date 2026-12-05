@@ -201,6 +201,61 @@
             </table>
           </div>
         </div>
+
+        ${(() => {
+          const ui = TPK.Engine.getUi();
+          const defaultLot = state.lots[0];
+          const defaultBays = defaultLot ? defaultLot.bays : [];
+          const lastResp = ui.lastIoTResponse;
+          return `<div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">${TPK.ic('bolt')} Cổng REST API Phần cứng IoT &amp; Camera LPR (ESP32 / Gateway)</h3>
+                <p class="card-sub">Kết nối trực tiếp mạch cảm biến từ trường HMC5883L + Siêu âm JSN-SR04T và Camera AI LPR theo thời gian thực</p>
+              </div>
+              <a class="btn btn-secondary btn-xs" href="/api/docs" target="_blank" rel="noopener">Mở /api/docs</a>
+            </div>
+            <div class="api-endpoint-grid">
+              <div class="api-endpoint-item"><span class="pill pill-ok">POST</span> <code>/api/iot/telemetry</code> <span class="muted">· Header <code>X-API-Key: TPK-IOT-DEMO-2026</code></span></div>
+              <div class="api-endpoint-item"><span class="pill pill-primary">POST</span> <code>/api/lpr/event</code> <span class="muted">· Camera LPR Vào/Ra + Trừ ví</span></div>
+              <div class="api-endpoint-item"><span class="pill">GET</span> <code>/api/lots</code> <span class="muted">· Trạng thái 24 ô cảm biến</span></div>
+              <div class="api-endpoint-item"><span class="pill">SSE</span> <code>/api/stream</code> <span class="muted">· Đồng bộ đa thiết bị tức thì</span></div>
+            </div>
+            <form id="iotTelemetryForm" style="margin-top:14px">
+              <div class="bento-2" style="gap:10px">
+                <div class="field">
+                  <label>Bãi đỗ (lotId)</label>
+                  <select class="select" name="lotId">
+                    ${state.lots.map((l) => `<option value="${l.id}">${TPK.escHtml(l.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Ô cảm biến (bayId)</label>
+                  <select class="select" name="bayId">
+                    ${defaultBays.map((b) => `<option value="${b.id}" ${b.id === 'A3' ? 'selected' : ''}>Ô ${b.id} (${b.fusionState})</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Biến thiên Từ trường |ΔB| (µT)</label>
+                  <input class="input mono" type="number" step="0.1" name="magneticDelta" value="42.5" required />
+                </div>
+                <div class="field">
+                  <label>Khoảng cách Siêu âm (cm)</label>
+                  <input class="input mono" type="number" name="ultrasonicCm" value="220" required />
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <button type="submit" class="btn btn-primary">${TPK.ic('bolt', 'ic-sm')} Gửi gói Telemetry tới Backend</button>
+                <span class="muted" style="font-size:12px">Thử ΔB ≥ 28µT &amp; Siêu âm &gt; 130cm để kích hoạt cảnh báo lệch MISMATCH qua API.</span>
+              </div>
+            </form>
+            ${
+              lastResp
+                ? `<pre class="api-code-box" id="iotApiResponseBox">HTTP ${lastResp.status} · ${TPK.fmtTime(lastResp.ts)}\n${TPK.escHtml(JSON.stringify(lastResp.body, null, 2))}</pre>`
+                : ''
+            }
+          </div>`;
+        })()}
       `;
     },
 
