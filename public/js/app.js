@@ -332,6 +332,11 @@
             <div class="auth-logo-stage">
               <img src="assets/toyota-logo.svg" class="auth-big-logo" alt="Logo Toyota 3D Chrome" />
               <div class="auth-brand-wordmark">TOYOTA</div>
+              <div class="auth-brand-divider" aria-hidden="true"><span></span></div>
+              <p class="auth-brand-slogan">
+                <span class="auth-slogan-main">Khởi đầu hành trình <span class="auth-slogan-accent">thông minh</span></span>
+                <span class="auth-slogan-sub">từ từng điểm đỗ</span>
+              </p>
             </div>
 
             <div class="auth-review-box">
