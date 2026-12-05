@@ -355,6 +355,11 @@
 
         <!-- 3. Live Telemetry, Ví Toyota Pay & Danh sách bãi xe -->
         <section class="home-dashboard">
+          <div class="section-intro reveal-on-scroll">
+            <span class="section-intro-eyebrow">TRUNG TÂM ĐIỀU KHIỂN CÁ NHÂN</span>
+            <h2 class="section-intro-title">Trạng thái xe &amp; Bãi đỗ trực tiếp</h2>
+            <p class="section-intro-sub">Theo dõi cảm biến kép, số dư Ví Toyota Pay và điểm đỗ trống gần bạn theo thời gian thực</p>
+          </div>
           ${bannerHtml}
 
           <div class="bento-2">
@@ -439,7 +444,10 @@
           <div class="bento-2">
             <div class="card reveal-on-scroll">
               <div class="card-head">
-                <h3 class="card-title">${TPK.ic('map')} Bãi đỗ Toyota gần bạn</h3>
+                <div>
+                  <h3 class="card-title">${TPK.ic('map')} Bãi đỗ Toyota gần bạn</h3>
+                  <p class="card-sub">${state.lots.length} bãi Toyota đang đồng bộ trực tiếp</p>
+                </div>
                 <button type="button" class="btn btn-secondary btn-xs" data-nav="lots">Xem tất cả</button>
               </div>
               <div class="list-stack">
@@ -463,7 +471,10 @@
 
             <div class="card reveal-on-scroll reveal-delay-1">
               <div class="card-head">
-                <h3 class="card-title">${TPK.ic('camera')} Phiên LPR gần đây</h3>
+                <div>
+                  <h3 class="card-title">${TPK.ic('camera')} Phiên LPR gần đây</h3>
+                  <p class="card-sub">Lịch sử qua cổng nhận diện biển số</p>
+                </div>
                 <button type="button" class="btn btn-secondary btn-xs" data-nav="lpr">Chi tiết</button>
               </div>
               <div class="list-stack">
@@ -502,25 +513,30 @@
 
       const vehicleSensorBlock = user
         ? `<div class="bento-2">
-            <div class="card">
-              <div class="card-head">
-                <div>
-                  <h3 class="card-title">${TPK.ic('car')} Xe của bạn &amp; Định danh LPR</h3>
-                  <p class="card-sub">Đồng bộ tự động với Camera AI LPR và sơ đồ ô đỗ bên dưới</p>
+            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+              <div>
+                <div class="card-head">
+                  <div>
+                    <h3 class="card-title">${TPK.ic('car')} Xe của bạn &amp; Định danh LPR</h3>
+                    <p class="card-sub">Đồng bộ tự động với Camera AI LPR và sơ đồ ô đỗ phía trên</p>
+                  </div>
+                  <span class="pill pill-primary">Toyota Verified</span>
                 </div>
-                <span class="pill pill-primary">Toyota Verified</span>
-              </div>
-              <div class="list-stack">
-                <div class="list-row"><span>Dòng xe đăng ký</span><strong>${TPK.escHtml(user.vehicleModel)}</strong></div>
-                <div class="list-row"><span>Biển số nhận diện LPR</span><span class="lpr-plate-badge" style="font-size:14px;padding:3px 10px">${TPK.escHtml(user.plate)}</span></div>
-                <div class="list-row"><span>Thẻ RFID dự phòng</span><strong class="mono">${TPK.escHtml(user.rfid)}</strong></div>
-                <div class="list-row"><span>Vị trí hiện tại</span><span class="pill ${bay ? 'pill-ok' : ''}">${bay ? `Đang đỗ tại ${TPK.escHtml(lot.shortName)} · Ô ${bay.id}` : 'Ngoài bãi đỗ'}</span></div>
+                <div class="list-stack">
+                  <div class="list-row"><span>Dòng xe đăng ký</span><strong>${TPK.escHtml(user.vehicleModel)}</strong></div>
+                  <div class="list-row"><span>Biển số nhận diện LPR</span><span class="lpr-plate-badge" style="font-size:14px;padding:3px 10px">${TPK.escHtml(user.plate)}</span></div>
+                  <div class="list-row"><span>Thẻ RFID dự phòng</span><strong class="mono">${TPK.escHtml(user.rfid)}</strong></div>
+                  <div class="list-row"><span>Vị trí hiện tại</span><span class="pill ${bay ? 'pill-ok' : ''}">${bay ? `Đang đỗ tại ${TPK.escHtml(lot.shortName)} · Ô ${bay.id}` : 'Ngoài bãi đỗ'}</span></div>
+                </div>
               </div>
             </div>
 
-            <div class="card">
-              <div class="card-head">
-                <h3 class="card-title">${TPK.ic('sensor')} Telemetry cảm biến tại ô đỗ</h3>
+            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+              <div class="card-head" style="margin-bottom:0">
+                <div>
+                  <h3 class="card-title">${TPK.ic('sensor')} Telemetry cảm biến tại ô đỗ</h3>
+                  <p class="card-sub">Độ lệch từ trường ΔB và khoảng cách siêu âm 40kHz</p>
+                </div>
                 <span class="pill ${bay ? 'pill-ok' : ''}">${bay ? 'Đang giám sát kép' : 'Chưa vào ô'}</span>
               </div>
               ${
@@ -547,9 +563,9 @@
                         <div class="muted" style="font-size:12px;margin-top:4px">Đèn LED ô: Đỏ (Đã có xe)</div>
                       </div>
                     </div>`
-                  : `<div style="padding:18px;text-align:center">
-                      <p class="muted" style="margin-bottom:12px">Xe của bạn hiện chưa đỗ trong bãi. Chọn một ô màu Xanh ở sơ đồ bên dưới để đặt giữ chỗ hoặc vào cổng LPR.</p>
-                      <button type="button" class="btn btn-primary" data-nav="lpr">Vào cổng LPR ngay</button>
+                  : `<div class="empty-sensor-box">
+                      <p class="muted" style="margin-bottom:14px;max-width:360px">Xe của bạn hiện chưa đỗ trong bãi. Chọn một ô màu Xanh ở sơ đồ phía trên để đặt giữ chỗ hoặc vào cổng LPR.</p>
+                      <button type="button" class="btn btn-primary" data-nav="lpr">${TPK.ic('camera', 'ic-sm')} Vào cổng LPR ngay</button>
                     </div>`
               }
             </div>
@@ -557,17 +573,32 @@
         : '';
 
       return `
-        ${vehicleSensorBlock}
         ${TPK.SharedViews.renderNetworkMapAndSchematic(state, { isAdmin: false })}
+        ${vehicleSensorBlock}
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('wallet')} Bảng giá &amp; Cơ chế hợp nhất cảm biến</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('wallet')} Bảng giá &amp; Cơ chế hợp nhất cảm biến</h3>
+              <p class="card-sub">Tính phí tự động khi ra cổng LPR · Hợp nhất ΔB + Siêu âm xác nhận xe thật</p>
+            </div>
             <span class="pill pill-primary">Miễn phí ${cfg.freeMinutes} phút đầu</span>
           </div>
           <div class="bento-3">
-            <div class="list-row"><span>Giờ đầu tiên</span><strong class="tabular">${TPK.fmtMoney(cfg.firstHourFee)}</strong></div>
-            <div class="list-row"><span>Mỗi giờ tiếp theo</span><strong class="tabular">${TPK.fmtMoney(cfg.nextHourFee)}</strong></div>
-            <div class="list-row"><span>Ưu đãi xe Toyota</span><strong class="text-ok tabular">-${cfg.toyotaDiscountPct}% tự động</strong></div>
+            <div class="pricing-tile">
+              <span class="muted" style="font-size:12px;font-weight:600">Giờ đầu tiên</span>
+              <div class="pricing-tile-val tabular">${TPK.fmtMoney(cfg.firstHourFee)}</div>
+              <span class="muted" style="font-size:12px">Sau ${cfg.freeMinutes} phút miễn phí đón/trả</span>
+            </div>
+            <div class="pricing-tile">
+              <span class="muted" style="font-size:12px;font-weight:600">Mỗi giờ tiếp theo</span>
+              <div class="pricing-tile-val tabular">${TPK.fmtMoney(cfg.nextHourFee)}</div>
+              <span class="muted" style="font-size:12px">Làm tròn tự động qua cổng LPR</span>
+            </div>
+            <div class="pricing-tile">
+              <span class="muted" style="font-size:12px;font-weight:600">Đặc quyền xe Toyota</span>
+              <div class="pricing-tile-val tabular text-ok">-${cfg.toyotaDiscountPct}%</div>
+              <span class="muted" style="font-size:12px">Cộng dồn hạng Toyota Club &amp; Voucher</span>
+            </div>
           </div>
         </div>
       `;
@@ -653,8 +684,8 @@
 
               <div class="field">
                 <label>Ảnh chụp biển số (tùy chọn · Camera / Tệp ảnh)</label>
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                  <input class="input" type="file" id="lprPhotoInput" accept="image/*" capture="environment" style="flex:1;padding:7px 10px" />
+                <div class="file-drop-box">
+                  <input class="file-drop-input" type="file" id="lprPhotoInput" accept="image/*" capture="environment" />
                   ${TPK.Engine.getUi().lprPreviewPhoto ? '<button type="button" class="btn btn-secondary btn-sm" data-action="clear-lpr-photo">Xóa ảnh</button>' : ''}
                 </div>
               </div>
@@ -681,7 +712,10 @@
 
           <div class="card" style="display:flex;flex-direction:column;gap:14px">
             <div class="card-head" style="margin-bottom:0">
-              <h3 class="card-title">${TPK.ic('bolt')} Camera LPR trực tiếp &amp; Tiến trình 5 bước</h3>
+              <div>
+                <h3 class="card-title">${TPK.ic('bolt')} Camera LPR trực tiếp &amp; Tiến trình 5 bước</h3>
+                <p class="card-sub">Hiển thị khung ảnh OCR AI và trạng thái xử lý Barrier từng bước</p>
+              </div>
               <span class="pill ${last.status === 'BLACKLIST' || last.status === 'JAMMED' ? 'pill-danger' : last.status === 'LOW_CONF' ? 'pill-warn' : 'pill-ok'}">${TPK.escHtml(last.status || 'READY')}</span>
             </div>
 
@@ -711,7 +745,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('book')} Nhật ký nhận diện LPR gần nhất</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('book')} Nhật ký nhận diện LPR gần nhất</h3>
+              <p class="card-sub">${Math.min(8, state.lprLogs.length)} lượt nhận diện mới nhất toàn hệ thống</p>
+            </div>
+            <span class="pill tabular">${Math.min(8, state.lprLogs.length)} bản ghi</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -749,17 +787,26 @@
 
       return `
         <div class="bento-2">
-          <div class="card" style="display:flex;flex-direction:column;gap:16px">
-            <div class="toyota-wallet-card">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="display:flex;align-items:center;gap:8px;font-weight:700">${TPK.toyotaEmblem(22)} THANH TOÁN ĐỖ XE LPR</span>
-                <span class="mono" style="font-size:12px">${TPK.escHtml(user.rfid)}</span>
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px">
+            <div>
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">${TPK.ic('wallet')} Ví Toyota Pay &amp; Nạp số dư</h3>
+                  <p class="card-sub">Trừ phí tự động không chạm qua cổng LPR</p>
+                </div>
+                <span class="pill pill-primary">Liên kết LPR</span>
               </div>
-              <div style="margin:12px 0">
-                <div style="font-size:12px;opacity:0.8">Số dư thanh toán tự động</div>
-                <div class="tabular" style="font-family:var(--font-display);font-size:32px;font-weight:800">${TPK.fmtMoney(user.balance)}</div>
+              <div class="toyota-wallet-card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="display:flex;align-items:center;gap:8px;font-weight:700">${TPK.toyotaEmblem(22)} THANH TOÁN ĐỖ XE LPR</span>
+                  <span class="mono" style="font-size:12px">${TPK.escHtml(user.rfid)}</span>
+                </div>
+                <div style="margin:12px 0">
+                  <div style="font-size:12px;opacity:0.8">Số dư thanh toán tự động</div>
+                  <div class="tabular" style="font-family:var(--font-display);font-size:32px;font-weight:800">${TPK.fmtMoney(user.balance)}</div>
+                </div>
+                <div style="font-size:12px;opacity:0.88">Chủ xe: <strong>${TPK.escHtml(user.name)}</strong> · ${TPK.escHtml(user.plate)}</div>
               </div>
-              <div style="font-size:12px;opacity:0.88">Chủ xe: <strong>${TPK.escHtml(user.name)}</strong> · ${TPK.escHtml(user.plate)}</div>
             </div>
 
             <form id="topupForm">
@@ -787,7 +834,10 @@
           <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
             <div>
               <div class="card-head">
-                <h3 class="card-title">${TPK.ic('wallet')} Chi phí đỗ xe 7 ngày</h3>
+                <div>
+                  <h3 class="card-title">${TPK.ic('wallet')} Chi phí đỗ xe 7 ngày</h3>
+                  <p class="card-sub">Thống kê chi tiêu đỗ xe theo ngày trong tuần</p>
+                </div>
                 <span class="pill">Tự động qua LPR</span>
               </div>
               ${TPK.renderBarChart(state.spendingSeries, '#EB0A1E')}
@@ -805,8 +855,14 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('book')} Lịch sử giao dịch &amp; Thanh toán</h3>
-            <button type="button" class="btn btn-secondary btn-sm" data-action="export-my-tx">${TPK.ic('download', 'ic-sm')} Xuất CSV</button>
+            <div>
+              <h3 class="card-title">${TPK.ic('book')} Lịch sử giao dịch &amp; Thanh toán</h3>
+              <p class="card-sub">Biến động số dư nạp ví và trừ phí đỗ xe tự động</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="pill tabular">${myTx.length} giao dịch</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="export-my-tx">${TPK.ic('download', 'ic-sm')} Xuất CSV</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -833,7 +889,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('car')} Lịch sử lượt đỗ xe qua cổng LPR (${TPK.escHtml(user.plate)})</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('car')} Lịch sử lượt đỗ xe qua cổng LPR (${TPK.escHtml(user.plate)})</h3>
+              <p class="card-sub">Chi tiết giờ vào/ra, độ tin cậy OCR và mức phí từng phiên</p>
+            </div>
+            <span class="pill tabular">${mySessions.length} lượt đỗ</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">

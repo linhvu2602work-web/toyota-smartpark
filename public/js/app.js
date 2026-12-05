@@ -363,6 +363,82 @@
     }, 10000);
   }
 
+  function renderPageHeroStrip(route, activeNav, state, user, isAdmin) {
+    const allBays = state.lots.flatMap((l) => l.bays);
+    const availCount = allBays.filter((b) => b.fusionState === 'AVAILABLE').length;
+    const onlineLots = state.lots.filter((l) => l.status === 'ONLINE').length;
+    const openAlerts = state.alerts.filter((a) => a.status !== 'RESOLVED').length;
+    const activeSession = !isAdmin ? TPK.Engine.getActiveSessionForUser(user) : null;
+    const totalCams = state.lots.flatMap((l) => l.cameras).length;
+    const customerCount = state.users.filter((u) => u.role !== 'admin').length;
+
+    const metaMap = isAdmin
+      ? {
+          lots: {
+            kicker: 'ADMIN NOC · MẠNG LƯỚI BÃI ĐỖ',
+            desc: 'Giám sát mật độ lấp đầy, độ trễ Gateway MQTT và chạm từng ô đỗ để kiểm tra cảm biến kép.',
+            pillsHtml: `<span class="pill pill-ok"><span class="pulse-dot"></span> ${onlineLots}/${state.lots.length} trạm ONLINE</span><span class="pill">${availCount}/${allBays.length} ô trống</span>`
+          },
+          sensors: {
+            kicker: 'ADMIN NOC · PHẦN CỨNG IOT & LPR GATEWAY',
+            desc: 'Điều khiển 6 thanh chắn Barrier, hiệu chuẩn 24 node cảm biến kép và kiểm thử REST API phần cứng.',
+            pillsHtml: `<span class="pill pill-ok">${allBays.length} node cảm biến kép</span><span class="pill pill-ev">${totalCams} Camera AI LPR</span>`
+          },
+          operations: {
+            kicker: 'ADMIN NOC · ĐIỀU HÀNH & XỬ LÝ SỰ CỐ',
+            desc: 'Kiểm thử Camera LPR, phát thông báo khẩn cấp, kích hoạt 6 Playbook xử lý sự cố và theo dõi Audit Log.',
+            pillsHtml: `<span class="pill ${openAlerts ? 'pill-danger' : 'pill-ok'}">${openAlerts ? `${openAlerts} cảnh báo mở` : 'Hệ thống ổn định'}</span><span class="pill">${onlineLots}/${state.lots.length} Gateway</span>`
+          },
+          customers: {
+            kicker: 'ADMIN NOC · CHỦ XE TOYOTA & PHẢN HỒI',
+            desc: 'Quản lý tài khoản khách hàng, số dư Ví Toyota Pay, xuất báo cáo CSV và đánh giá chất lượng dịch vụ.',
+            pillsHtml: `<span class="pill pill-primary">${customerCount} chủ xe</span><span class="pill pill-warn">${state.feedback.length} đánh giá</span>`
+          },
+          profile: {
+            kicker: 'ADMIN NOC · HỒ SƠ QUẢN TRỊ',
+            desc: 'Cập nhật thông tin định danh LPR, biển số xe, thẻ RFID dự phòng và giao diện hiển thị.',
+            pillsHtml: `<span class="pill pill-primary">${TPK.escHtml(user.vehicleModel)}</span><span class="pill mono">${TPK.escHtml(user.plate)}</span>`
+          }
+        }
+      : {
+          lots: {
+            kicker: 'TOYOTA SMARTPARK · MẠNG LƯỚI CẢM BIẾN KÉP',
+            desc: 'Theo dõi bản đồ bãi xe, sơ đồ cảm biến từ trường ΔB & siêu âm và đặt giữ chỗ theo thời gian thực.',
+            pillsHtml: `<span class="pill pill-ok"><span class="pulse-dot"></span> ${availCount}/${allBays.length} ô trống</span><span class="pill ${activeSession ? 'pill-primary' : ''}">${activeSession ? `Đang đỗ · Ô ${TPK.escHtml(activeSession.bayId)}` : `Biển số · ${TPK.escHtml(user.plate)}`}</span>`
+          },
+          lpr: {
+            kicker: 'AI LPR CAMERA · QUA CỔNG KHÔNG CHẠM',
+            desc: 'Mô phỏng quét biển số bằng Camera AI LPR, tải ảnh thật để kiểm thử OCR và tạo vé QR dự phòng.',
+            pillsHtml: `<span class="pill pill-primary mono">${TPK.escHtml(user.plate)}</span><span class="pill ${activeSession ? 'pill-ok' : 'pill-ev'}">${activeSession ? 'Xe đang trong bãi' : 'Sẵn sàng vào cổng'}</span>`
+          },
+          wallet: {
+            kicker: 'TOYOTA PAY · THANH TOÁN TỰ ĐỘNG',
+            desc: 'Quản lý số dư nạp ví, biểu đồ chi phí 7 ngày và tra cứu lịch sử hóa đơn qua cổng LPR.',
+            pillsHtml: `<span class="pill pill-ok tabular">Số dư: ${TPK.fmtMoney(user.balance)}</span><span class="pill pill-primary">Ưu đãi xe Toyota -${state.config.toyotaDiscountPct}%</span>`
+          },
+          profile: {
+            kicker: 'TOYOTA CLUB · HỒ SƠ CHỦ XE',
+            desc: 'Cập nhật thông tin định danh LPR, biển số xe, thẻ RFID dự phòng và giao diện hiển thị.',
+            pillsHtml: `<span class="pill pill-primary">${TPK.escHtml(user.vehicleModel)}</span><span class="pill mono">${TPK.escHtml(user.plate)}</span>`
+          }
+        };
+
+    const info = metaMap[route] || {
+      kicker: isAdmin ? 'ADMIN NOC · TOYOTA SMARTPARK' : 'TOYOTA SMARTPARK',
+      desc: 'Quản lý và giám sát bãi đỗ xe thông minh cảm biến kép & Camera AI LPR.',
+      pillsHtml: `<span class="pill pill-ok">${availCount}/${allBays.length} ô trống</span>`
+    };
+
+    return `<section class="page-hero-strip">
+      <div class="page-hero-copy">
+        <div class="page-kicker">${info.kicker}</div>
+        <h1 class="page-title">${TPK.escHtml(activeNav.label)}</h1>
+        <p class="page-desc">${info.desc}</p>
+      </div>
+      <div class="page-head-pills">${info.pillsHtml}</div>
+    </section>`;
+  }
+
   function renderApp() {
     if (lobbyActive) return;
     const state = TPK.Engine.getState();
@@ -428,6 +504,7 @@
     const viewRenderer = isAdmin ? TPK.AdminViews[route] : TPK.CustomerViews[route];
     const bodyHtml = typeof viewRenderer === 'function' ? viewRenderer(state, user) : '';
     const isFullBleedHome = !isAdmin && route === 'home';
+    const hasOwnHero = isFullBleedHome || (isAdmin && route === 'home');
 
     appEl.innerHTML = `
       <header class="topnav" id="mainTopnav">
@@ -484,7 +561,7 @@
 
       <div class="main-col">
         <main class="view-body ${isFullBleedHome ? 'is-fullbleed' : 'page-shell'}">
-          ${isFullBleedHome ? bodyHtml : `<div class="page-head"><h1 class="appbar-title">${activeNav.label}</h1></div>${bodyHtml}`}
+          ${hasOwnHero ? bodyHtml : `${renderPageHeroStrip(route, activeNav, state, user, isAdmin)}${bodyHtml}`}
         </main>
       </div>
 

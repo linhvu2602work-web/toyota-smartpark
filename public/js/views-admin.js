@@ -71,7 +71,12 @@
 
           <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
             <div>
-              <h3 class="card-title" style="margin-bottom:10px">${TPK.ic('sensor')} Phân bổ ${allBays.length} ô cảm biến kép</h3>
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">${TPK.ic('sensor')} Phân bổ ${allBays.length} ô cảm biến kép</h3>
+                  <p class="card-sub">Tổng hợp trạng thái trên toàn 3 bãi đỗ Toyota</p>
+                </div>
+              </div>
               <div class="list-stack">
                 <div class="list-row" style="padding:9px 12px"><span>Sẵn sàng (LED Xanh)</span><strong class="text-ok tabular">${availCount} ô</strong></div>
                 <div class="list-row" style="padding:9px 12px"><span>Đang đỗ (LED Đỏ)</span><strong class="text-danger tabular">${occCount} ô</strong></div>
@@ -92,26 +97,28 @@
               const av = lot.bays.filter((b) => b.fusionState === 'AVAILABLE').length;
               const oc = lot.bays.filter((b) => b.fusionState === 'OCCUPIED').length;
               const camIn = lot.cameras[0];
-              return `<div class="card card-hover">
-                <div class="card-head" style="margin-bottom:10px">
-                  <div>
-                    <h4 style="font-size:15px;font-weight:800">${TPK.escHtml(lot.name)}</h4>
-                    <div class="muted" style="font-size:12px">Gateway ${lot.gatewayLatencyMs}ms · ${lot.bays.length} ô kép</div>
+              return `<div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+                <div>
+                  <div class="card-head" style="margin-bottom:12px">
+                    <div>
+                      <h4 style="font-size:15px;font-weight:800">${TPK.escHtml(lot.name)}</h4>
+                      <div class="muted" style="font-size:12px">Gateway ${lot.gatewayLatencyMs}ms · ${lot.bays.length} ô kép</div>
+                    </div>
+                    <span class="pill ${lot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${lot.status}</span>
                   </div>
-                  <span class="pill ${lot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${lot.status}</span>
-                </div>
-                <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px">
-                  ${lot.bays
-                    .map(
-                      (b) => `<span title="${b.id}: ${b.fusionState}" style="width:22px;height:22px;border-radius:6px;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;background:${
-                        b.fusionState === 'AVAILABLE'
-                          ? 'var(--ok-soft)'
-                          : b.fusionState === 'OCCUPIED'
-                          ? 'var(--danger-soft)'
-                          : 'var(--warn-soft)'
-                      };color:${b.fusionState === 'AVAILABLE' ? 'var(--ok)' : b.fusionState === 'OCCUPIED' ? 'var(--danger)' : 'var(--warn)'}">${b.id}</span>`
-                    )
-                    .join('')}
+                  <div class="lot-mini-grid">
+                    ${lot.bays
+                      .map(
+                        (b) => `<span class="lot-mini-cell" title="${b.id}: ${b.fusionState}" style="background:${
+                          b.fusionState === 'AVAILABLE'
+                            ? 'var(--ok-soft)'
+                            : b.fusionState === 'OCCUPIED'
+                            ? 'var(--danger-soft)'
+                            : 'var(--warn-soft)'
+                        };color:${b.fusionState === 'AVAILABLE' ? 'var(--ok)' : b.fusionState === 'OCCUPIED' ? 'var(--danger)' : 'var(--warn)'}">${b.id}</span>`
+                      )
+                      .join('')}
+                  </div>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
                   <span>Trống: <strong>${av}</strong> · Đỗ: <strong>${oc}</strong> · LPR: <strong>${camIn ? camIn.lastConf : 98}%</strong></span>
@@ -146,7 +153,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('camera')} Trạng thái Camera LPR &amp; Điều khiển Barrier trực tiếp</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('camera')} Trạng thái Camera LPR &amp; Điều khiển Barrier trực tiếp</h3>
+              <p class="card-sub">Điều khiển Mở / Đóng / Khóa khẩn cấp từng làn cổng từ xa</p>
+            </div>
+            <span class="pill pill-ev tabular">${allCams.length} làn cổng</span>
           </div>
           <div class="bento-3">
             ${allCams
@@ -171,7 +182,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('sensor')} Bảng Telemetry 24 node cảm biến Từ trường &amp; Siêu âm</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('sensor')} Bảng Telemetry 24 node cảm biến Từ trường &amp; Siêu âm</h3>
+              <p class="card-sub">Giám sát trực tiếp ΔB, khoảng cách siêu âm, độ tin cậy Fusion và hiệu chuẩn từng ô</p>
+            </div>
+            <span class="pill pill-ok tabular">${allBays.length} node</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -344,7 +359,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('sensor')} Ma trận ngưỡng Cảm biến kép &amp; LPR — ${TPK.escHtml(selectedLot.shortName)}</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('sensor')} Ma trận ngưỡng Cảm biến kép &amp; LPR — ${TPK.escHtml(selectedLot.shortName)}</h3>
+              <p class="card-sub">Đối chiếu giá trị cảm biến thực tế tại bãi với ngưỡng kích hoạt hệ thống</p>
+            </div>
+            <span class="pill ${selectedLot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${selectedLot.status}</span>
           </div>
           <div class="matrix-6">
             <div class="matrix-card ${maxMag >= state.config.magThreshold ? '' : ''}">
@@ -398,10 +417,15 @@
 
           <div class="playbook-grid">
             ${state.playbooks
-              .map(
-                (pb) => `<div class="playbook-card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                    <strong style="font-size:14px">${TPK.escHtml(pb.title)}</strong>
+              .map((pb) => {
+                const sevClass = pb.severity === 'DANGER' ? 'pill-danger' : pb.severity === 'WARN' ? 'pill-warn' : 'pill-ev';
+                const sevLabel = pb.severity === 'DANGER' ? 'Khẩn cấp' : pb.severity === 'WARN' ? 'Cảnh báo' : 'Vận hành';
+                return `<div class="playbook-card severity-${TPK.escHtml(pb.severity || 'INFO')}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span class="pill ${sevClass}" style="padding:2px 8px;font-size:10.5px">${sevLabel}</span>
+                      <strong style="font-size:14px">${TPK.escHtml(pb.title)}</strong>
+                    </div>
                     <button type="button" class="btn btn-secondary btn-xs" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="${pb.scenarioId}">Kích hoạt thử</button>
                   </div>
                   <p class="muted" style="font-size:12px;line-height:1.45">${TPK.escHtml(pb.trigger)}</p>
@@ -412,8 +436,8 @@
                       )
                       .join('')}
                   </div>
-                </div>`
-              )
+                </div>`;
+              })
               .join('')}
           </div>
         </div>
@@ -421,7 +445,10 @@
         <div class="bento-2">
           <div class="card">
             <div class="card-head">
-              <h3 class="card-title">${TPK.ic('wrench')} Cấu hình ngưỡng Cảm biến kép &amp; Bảng giá</h3>
+              <div>
+                <h3 class="card-title">${TPK.ic('wrench')} Cấu hình ngưỡng Cảm biến kép &amp; Bảng giá</h3>
+                <p class="card-sub">Điều chỉnh ngưỡng phát hiện xe, miễn phí đón/trả và ưu đãi Toyota</p>
+              </div>
             </div>
             <form id="configForm">
               <div class="bento-2" style="gap:10px">
@@ -440,7 +467,10 @@
 
           <div class="card">
             <div class="card-head">
-              <h3 class="card-title">${TPK.ic('alert')} Trung tâm cảnh báo (${openAlerts.length} mở)</h3>
+              <div>
+                <h3 class="card-title">${TPK.ic('alert')} Trung tâm cảnh báo (${openAlerts.length} mở)</h3>
+                <p class="card-sub">Theo dõi, xác nhận và đánh dấu hoàn tất các sự cố tại hiện trường</p>
+              </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-secondary btn-xs" data-action="toggle-siren">🔔 Còi web: ${state.config.sirenEnabled ? 'Bật' : 'Tắt'}</button>
                 <button type="button" class="btn ${ui.alertFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'} btn-xs" data-action="filter-alerts" data-filter="ALL">Tất cả</button>
@@ -473,7 +503,11 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('book')} Nhật ký kiểm toán điều hành (Audit Log)</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('book')} Nhật ký kiểm toán điều hành (Audit Log)</h3>
+              <p class="card-sub">12 thao tác điều hành và sự cố tự động gần nhất</p>
+            </div>
+            <span class="pill tabular">${Math.min(12, state.auditLogs.length)} bản ghi</span>
           </div>
           <div class="table-wrap">
             <table class="data-table">
