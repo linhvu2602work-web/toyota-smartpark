@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 198" fill="none" role="img" aria-label="Toyota 3D Chrome Emblem">
+  <defs>
+    <!-- Pure unified 3-oval silhouette: 100% solid white, mathematically aligned for zero gaps & zero internal lines -->
+    <g id="toyUnion" fill="#FFFFFF" fill-rule="evenodd">
+      <!-- Outer Oval Ring -->
+      <path d="M 150,12 A 140,87 0 1,0 150,186 A 140,87 0 1,0 150,12 Z M 150,24 A 121,75 0 1,1 150,174 A 121,75 0 1,1 150,24 Z" />
+      <!-- Horizontal Inner Oval Ring (merges smoothly inside outer upper rim with zero slivers) -->
+      <path d="M 150,20 A 110,38 0 1,0 150,96 A 110,38 0 1,0 150,20 Z M 150,27 A 84,24 0 1,1 150,75 A 84,24 0 1,1 150,27 Z" />
+      <!-- Vertical Inner Oval Ring -->
+      <path d="M 150,23 A 38,76 0 1,0 150,175 A 38,76 0 1,0 150,23 Z M 150,47 A 16.5,54 0 1,1 150,155 A 16.5,54 0 1,1 150,47 Z" />
+    </g>
+
+    <!-- Studio dark metallic rim bevel -->
+    <linearGradient id="rimMetallicGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#D2D6DC" />
+      <stop offset="28%" stop-color="#8B919A" />
+      <stop offset="52%" stop-color="#5B616A" />
+      <stop offset="76%" stop-color="#9EA4AE" />
+      <stop offset="100%" stop-color="#4A4F57" />
+    </linearGradient>
+
+    <!-- Bright raised 3D silver chrome center crown -->
+    <linearGradient id="crownSilverGrad" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="32%" stop-color="#F5F7FA" />
+      <stop offset="56%" stop-color="#E2E6EC" />
+      <stop offset="82%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#D4D9E0" />
+    </linearGradient>
+
+    <!-- Seamless 3D ridge mask: erode white SourceGraphic + soft blur => white 3D center ridge -->
+    <filter id="ridgeBevelFilter" x="-15%" y="-15%" width="130%" height="130%">
+      <feMorphology in="SourceGraphic" operator="erode" radius="4.6" result="eroded" />
+      <feGaussianBlur in="eroded" stdDeviation="3.4" result="blurred" />
+      <feComposite in="blurred" in2="SourceAlpha" operator="in" />
+    </filter>
+
+    <!-- Subtle inner highlight offset (top-left studio catchlight) -->
+    <filter id="catchlightFilter" x="-15%" y="-15%" width="130%" height="130%">
+      <feMorphology in="SourceGraphic" operator="erode" radius="6.5" result="eroded" />
+      <feGaussianBlur in="eroded" stdDeviation="2.4" result="blurred" />
+      <feOffset in="blurred" dx="-1.2" dy="-1.6" result="shifted" />
+      <feComposite in="shifted" in2="SourceAlpha" operator="in" />
+    </filter>
+
+    <!-- Crisp dark steel outline around outer & inner rims + subtle elevation shadow -->
+    <filter id="steelBorderFilter" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="2.0" result="dilated" />
+      <feFlood flood-color="#1E2229" result="ink" />
+      <feComposite in="ink" in2="dilated" operator="in" result="outline" />
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#000000" flood-opacity="0.38" />
+    </filter>
+
+    <mask id="unionMask">
+      <rect width="300" height="198" fill="#000" />
+      <use href="#toyUnion" />
+    </mask>
+
+    <mask id="ridgeMask">
+      <rect width="300" height="198" fill="#000" />
+      <use href="#toyUnion" filter="url(#ridgeBevelFilter)" />
+    </mask>
+
+    <mask id="catchlightMask">
+      <rect width="300" height="198" fill="#000" />
+      <use href="#toyUnion" filter="url(#catchlightFilter)" />
+    </mask>
+  </defs>
+
+  <!-- 1. Crisp Dark Metallic Outline -->
+  <use href="#toyUnion" filter="url(#steelBorderFilter)" />
+
+  <!-- 2. Seamless Merged 3D Chrome Surface -->
+  <g mask="url(#unionMask)">
+    <!-- Beveled edge metallic tone -->
+    <rect width="300" height="198" fill="url(#rimMetallicGrad)" />
+
+    <!-- Seamless raised 3D bright silver center crown -->
+    <g mask="url(#ridgeMask)">
+      <rect width="300" height="198" fill="url(#crownSilverGrad)" />
+    </g>
+
+    <!-- Crisp studio specular catchlight along center crest -->
+    <g mask="url(#catchlightMask)" opacity="0.65">
+      <rect width="300" height="198" fill="#FFFFFF" />
+    </g>
+  </g>
+</svg>

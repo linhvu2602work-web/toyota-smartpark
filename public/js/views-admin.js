@@ -1,0 +1,586 @@
+(function () {
+  'use strict';
+  const TPK = (window.TPK = window.TPK || {});
+
+  TPK.AdminViews = {
+    home(state) {
+      const totalLots = state.lots.length;
+      const onlineLots = state.lots.filter((l) => l.status === 'ONLINE').length;
+      const allBays = state.lots.flatMap((l) => l.bays);
+      const availCount = allBays.filter((b) => b.fusionState === 'AVAILABLE').length;
+      const occCount = allBays.filter((b) => b.fusionState === 'OCCUPIED').length;
+      const resCount = allBays.filter((b) => b.fusionState === 'RESERVED').length;
+      const faultCount = allBays.filter((b) => b.fusionState === 'MISMATCH' || b.fusionState === 'MAINTENANCE').length;
+      const openAlerts = state.alerts.filter((a) => a.status !== 'RESOLVED').length;
+      const weekRev = state.revenueSeries.reduce((sum, x) => sum + x.value, 0);
+      const avgConf = state.lprLogs.length
+        ? (state.lprLogs.reduce((s, x) => s + Number(x.confidence || 98), 0) / state.lprLogs.length).toFixed(1)
+        : '98.5';
+
+      return `
+        <div class="hero-banner">
+          <div style="position:relative;z-index:2">
+            <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.14);font-size:12px;font-weight:700;margin-bottom:8px">
+              ${TPK.toyotaEmblem(16)} TOYOTA SMARTPARK · TRUNG TÂM ĐIỀU HÀNH NOC
+            </div>
+            <h2 style="font-size:clamp(22px,2.5vw,30px);font-weight:800">Giám sát ${onlineLots}/${totalLots} Bãi đỗ · ${allBays.length} Cảm biến kép</h2>
+            <p style="opacity:0.88;font-size:13.5px;margin-top:6px">
+              Hiện có <strong>${availCount} ô trống</strong>, <strong>${occCount} xe đang đỗ</strong>, <strong>${openAlerts} cảnh báo mở</strong> · Camera LPR OCR trung bình <strong>${avgConf}%</strong>.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
+            <button type="button" class="btn btn-secondary" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28)" data-nav="sensors">${TPK.ic('sensor', 'ic-sm')} Đội cảm biến &amp; LPR</button>
+            <button type="button" class="btn btn-primary" data-nav="operations">${TPK.ic('shield', 'ic-sm')} Giám sát &amp; Sự cố</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Doanh thu 7 ngày</span><span class="kpi-ic">${TPK.ic('wallet', 'ic-sm')}</span></div>
+            <div class="kpi-val tabular">${TPK.fmtMoney(weekRev)}</div>
+            <div class="kpi-foot">Tự động qua Ví Toyota Pay</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Lượt nhận diện LPR</span><span class="kpi-ic">${TPK.ic('camera', 'ic-sm')}</span></div>
+            <div class="kpi-val tabular">${state.lprLogs.length} lượt</div>
+            <div class="kpi-foot">OCR trung bình ${avgConf}%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Tỷ lệ lấp đầy mạng lưới</span><span class="kpi-ic">${TPK.ic('car', 'ic-sm')}</span></div>
+            <div class="kpi-val tabular">${Math.round((occCount / Math.max(1, allBays.length)) * 100)}%</div>
+            <div class="kpi-foot">${occCount}/${allBays.length} ô đang có xe</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Cảnh báo chưa xử lý</span><span class="kpi-ic" style="background:${openAlerts ? 'var(--danger-soft)' : 'var(--ok-soft)'};color:${openAlerts ? 'var(--danger)' : 'var(--ok)'}">${TPK.ic('alert', 'ic-sm')}</span></div>
+            <div class="kpi-val tabular ${openAlerts ? 'text-danger' : 'text-ok'}">${openAlerts} sự cố</div>
+            <div class="kpi-foot">${faultCount} ô lệch CB / bảo trì</div>
+          </div>
+        </div>
+
+        <div class="bento-2-wide">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">${TPK.ic('wallet')} Biểu đồ doanh thu 7 ngày toàn mạng lưới</h3>
+                <p class="card-sub">Cập nhật tức thì mỗi khi có xe thanh toán qua cổng LPR Ra</p>
+              </div>
+              <span class="pill pill-primary">VNĐ</span>
+            </div>
+            ${TPK.renderSplineChart(state.revenueSeries, '#5B8CFF')}
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+            <div>
+              <h3 class="card-title" style="margin-bottom:10px">${TPK.ic('sensor')} Phân bổ ${allBays.length} ô cảm biến kép</h3>
+              <div class="list-stack">
+                <div class="list-row" style="padding:9px 12px"><span>Sẵn sàng (LED Xanh)</span><strong class="text-ok tabular">${availCount} ô</strong></div>
+                <div class="list-row" style="padding:9px 12px"><span>Đang đỗ (LED Đỏ)</span><strong class="text-danger tabular">${occCount} ô</strong></div>
+                <div class="list-row" style="padding:9px 12px"><span>Giữ chỗ (LED Vàng)</span><strong class="text-warn tabular">${resCount} ô</strong></div>
+                <div class="list-row" style="padding:9px 12px"><span>Lệch CB / Bảo trì</span><strong class="tabular">${faultCount} ô</strong></div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+              <button type="button" class="btn btn-secondary btn-sm" data-nav="operations">Mô phỏng sự cố</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-nav="customers">Khách hàng &amp; CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bento-3">
+          ${state.lots
+            .map((lot) => {
+              const av = lot.bays.filter((b) => b.fusionState === 'AVAILABLE').length;
+              const oc = lot.bays.filter((b) => b.fusionState === 'OCCUPIED').length;
+              const camIn = lot.cameras[0];
+              return `<div class="card card-hover">
+                <div class="card-head" style="margin-bottom:10px">
+                  <div>
+                    <h4 style="font-size:15px;font-weight:800">${TPK.escHtml(lot.name)}</h4>
+                    <div class="muted" style="font-size:12px">Gateway ${lot.gatewayLatencyMs}ms · ${lot.bays.length} ô kép</div>
+                  </div>
+                  <span class="pill ${lot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${lot.status}</span>
+                </div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px">
+                  ${lot.bays
+                    .map(
+                      (b) => `<span title="${b.id}: ${b.fusionState}" style="width:22px;height:22px;border-radius:6px;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;background:${
+                        b.fusionState === 'AVAILABLE'
+                          ? 'var(--ok-soft)'
+                          : b.fusionState === 'OCCUPIED'
+                          ? 'var(--danger-soft)'
+                          : 'var(--warn-soft)'
+                      };color:${b.fusionState === 'AVAILABLE' ? 'var(--ok)' : b.fusionState === 'OCCUPIED' ? 'var(--danger)' : 'var(--warn)'}">${b.id}</span>`
+                    )
+                    .join('')}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+                  <span>Trống: <strong>${av}</strong> · Đỗ: <strong>${oc}</strong> · LPR: <strong>${camIn ? camIn.lastConf : 98}%</strong></span>
+                  <button type="button" class="btn btn-secondary btn-xs" data-action="open-lot" data-lot="${lot.id}">Sơ đồ</button>
+                </div>
+              </div>`;
+            })
+            .join('')}
+        </div>
+      `;
+    },
+
+    lots(state) {
+      return `
+        ${TPK.SharedViews.renderNetworkMapAndSchematic(state, { isAdmin: true })}
+      `;
+    },
+
+    sensors(state) {
+      const allBays = state.lots.flatMap((l) => l.bays.map((b) => ({ lot: l, bay: b })));
+      const allCams = state.lots.flatMap((l) => l.cameras.map((c) => ({ lot: l, cam: c })));
+      const okBays = allBays.filter((x) => x.bay.fusionState === 'AVAILABLE' || x.bay.fusionState === 'OCCUPIED' || x.bay.fusionState === 'RESERVED').length;
+      const badBays = allBays.length - okBays;
+
+      return `
+        <div class="kpi-grid-4">
+          <div class="kpi-card"><div class="kpi-top"><span>Tổng node cảm biến kép</span><span class="kpi-ic">${TPK.ic('sensor', 'ic-sm')}</span></div><div class="kpi-val tabular">${allBays.length} node</div><div class="kpi-foot">AMR Từ trường + Siêu âm 40kHz</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Đồng thuận Sensor Fusion</span><span class="kpi-ic" style="background:var(--ok-soft);color:var(--ok)">${TPK.ic('check', 'ic-sm')}</span></div><div class="kpi-val tabular text-ok">${okBays}/${allBays.length}</div><div class="kpi-foot">Độ chính xác trung bình 99.1%</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Node lệch / Bảo trì</span><span class="kpi-ic" style="background:var(--warn-soft);color:var(--warn)">${TPK.ic('alert', 'ic-sm')}</span></div><div class="kpi-val tabular ${badBays ? 'text-warn' : ''}">${badBays}</div><div class="kpi-foot">Cần hiệu chuẩn từ trường</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Camera LPR AI</span><span class="kpi-ic">${TPK.ic('camera', 'ic-sm')}</span></div><div class="kpi-val tabular">${allCams.length}/${allCams.length}</div><div class="kpi-foot">Độ trễ 105–125 ms @ 30 FPS</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">${TPK.ic('camera')} Trạng thái Camera LPR &amp; Điều khiển Barrier trực tiếp</h3>
+          </div>
+          <div class="bento-3">
+            ${allCams
+              .map(
+                ({ lot, cam }) => `<div class="matrix-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <strong>${cam.id}</strong>
+                    <span class="pill ${cam.barrier === 'OPEN' ? 'pill-ok' : cam.barrier === 'JAMMED' ? 'pill-warn' : cam.barrier === 'LOCKED' ? 'pill-danger' : ''}">${cam.barrier}</span>
+                  </div>
+                  <div class="muted" style="font-size:12px">${TPK.escHtml(lot.shortName)} · ${TPK.escHtml(cam.label)}</div>
+                  <div class="mono" style="font-size:12.5px;margin:8px 0">Biển cuối: <strong>${TPK.escHtml(cam.lastPlate)}</strong> (${cam.lastConf}%)</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-outline-ok btn-xs" data-action="barrier-ctrl" data-lot="${lot.id}" data-cam="${cam.id}" data-bact="OPEN">Mở</button>
+                    <button type="button" class="btn btn-secondary btn-xs" data-action="barrier-ctrl" data-lot="${lot.id}" data-cam="${cam.id}" data-bact="CLOSED">Đóng</button>
+                    <button type="button" class="btn btn-outline-danger btn-xs" data-action="barrier-ctrl" data-lot="${lot.id}" data-cam="${cam.id}" data-bact="LOCKED">Khóa</button>
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">${TPK.ic('sensor')} Bảng Telemetry 24 node cảm biến Từ trường &amp; Siêu âm</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Bãi đỗ</th><th>Ô</th><th>Khu</th><th>Từ trường ΔB</th><th>Siêu âm</th><th>Fusion</th><th>Biển số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <tbody>
+                ${allBays
+                  .map(
+                    ({ lot, bay }) => `<tr>
+                      <td>${TPK.escHtml(lot.shortName)}</td>
+                      <td class="mono"><strong>${bay.id}</strong></td>
+                      <td>${bay.zone}</td>
+                      <td class="mono" data-live="bay-mag-${lot.id}-${bay.id}">ΔB ${bay.magneticDelta.toFixed(1)}µT</td>
+                      <td class="mono" data-live="bay-ultra-${lot.id}-${bay.id}">${bay.ultrasonicCm} cm</td>
+                      <td class="tabular">${bay.fusionConfidence}%</td>
+                      <td class="mono">${bay.plate ? TPK.escHtml(bay.plate) : '—'}</td>
+                      <td><span class="pill ${bay.fusionState === 'AVAILABLE' ? 'pill-ok' : bay.fusionState === 'OCCUPIED' ? 'pill-danger' : 'pill-warn'}">${bay.fusionState}</span></td>
+                      <td>
+                        <div style="display:flex;gap:6px">
+                          <button type="button" class="btn btn-secondary btn-xs" data-action="calibrate-bay" data-lot="${lot.id}" data-bay="${bay.id}">Hiệu chuẩn</button>
+                          <button type="button" class="btn btn-secondary btn-xs" data-action="toggle-maint" data-lot="${lot.id}" data-bay="${bay.id}" data-maint="${bay.fusionState === 'MAINTENANCE' ? '0' : '1'}">${bay.fusionState === 'MAINTENANCE' ? 'Mở lại' : 'Bảo trì'}</button>
+                        </div>
+                      </td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    },
+
+    operations(state) {
+      const ui = TPK.Engine.getUi();
+      const selectedLot = state.lots.find((l) => l.id === state.selectedLotId) || state.lots[0];
+      const openAlerts = state.alerts.filter((a) => a.status !== 'RESOLVED');
+      const dangerAlerts = openAlerts.filter((a) => a.severity === 'DANGER');
+      const jammedCams = state.lots.flatMap((l) => l.cameras).filter((c) => c.barrier === 'JAMMED' || c.barrier === 'LOCKED').length;
+      const offlineLots = state.lots.filter((l) => l.status === 'OFFLINE').length;
+
+      const maxMag = Math.max(...selectedLot.bays.map((b) => b.magneticDelta));
+      const minUltra = Math.min(...selectedLot.bays.map((b) => b.ultrasonicCm));
+      const minCamConf = Math.min(...selectedLot.cameras.map((c) => c.lastConf));
+      const mismatchCount = selectedLot.bays.filter((b) => b.fusionState === 'MISMATCH').length;
+      const minBat = Math.min(...selectedLot.bays.map((b) => b.sensorBattery));
+
+      const filteredAlerts = state.alerts.filter((a) => ui.alertFilter === 'ALL' || a.status === ui.alertFilter);
+
+      return `
+        <div class="kpi-grid-4">
+          <div class="kpi-card"><div class="kpi-top"><span>Cảnh báo chưa xử lý</span><span class="kpi-ic">${TPK.ic('alert', 'ic-sm')}</span></div><div class="kpi-val tabular ${openAlerts.length ? 'text-danger' : 'text-ok'}">${openAlerts.length}</div><div class="kpi-foot">Theo dõi sự cố realtime</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Mức độ nghiêm trọng</span><span class="kpi-ic">${TPK.ic('shield', 'ic-sm')}</span></div><div class="kpi-val tabular">${dangerAlerts.length}</div><div class="kpi-foot">Blacklist / Kẹt Barrier / Offline</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Barrier khóa / kẹt</span><span class="kpi-ic">${TPK.ic('camera', 'ic-sm')}</span></div><div class="kpi-val tabular">${jammedCams}</div><div class="kpi-foot">Trong 6 cổng camera LPR</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Bãi mất kết nối</span><span class="kpi-ic">${TPK.ic('bolt', 'ic-sm')}</span></div><div class="kpi-val tabular">${offlineLots}</div><div class="kpi-foot">Gateway MQTT / 4G Failover</div></div>
+        </div>
+
+        <div class="alert-banner ${openAlerts.length || selectedLot.status === 'OFFLINE' || mismatchCount ? 'is-danger' : 'is-ok'}">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <strong>Bãi đang chọn:</strong>
+            <select class="select" style="width:auto;min-width:220px" data-action="select-lot-dropdown">
+              ${state.lots.map((l) => `<option value="${l.id}" ${l.id === selectedLot.id ? 'selected' : ''}>${TPK.escHtml(l.name)}</option>`).join('')}
+            </select>
+            <span class="pill ${openAlerts.length ? 'pill-danger' : 'pill-ok'}">${openAlerts.length ? 'CÓ CẢNH BÁO CẦN XỬ LÝ' : 'VẬN HÀNH AN TOÀN'}</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="RESTORE_ALL">✅ Reset &amp; Khôi phục toàn bãi</button>
+        </div>
+
+        <div class="bento-2">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">${TPK.ic('camera')} Test Camera AI LPR &amp; Danh sách đen (Admin)</h3>
+                <p class="card-sub">Kiểm thử nhanh nhận diện biển số chuẩn, mờ (&lt;85%) hoặc xe Blacklist</p>
+              </div>
+            </div>
+            ${TPK.renderLprCameraViewport(state.lastLprResult)}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+              <button type="button" class="btn btn-outline-ok btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="ok">📷 Quét chuẩn (30K-886.99)</button>
+              <button type="button" class="btn btn-outline-warn btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="blur">🌫️ Biển mờ (&lt;85%)</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="blacklist">🚨 Xe Blacklist (30E-999.99)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">${TPK.ic('send')} Gửi thông báo tới khách hàng</h3>
+                <p class="card-sub">Phát thông báo tức thì lên chuông thông báo ứng dụng chủ xe</p>
+              </div>
+            </div>
+            <form id="broadcastForm">
+              <div class="field"><label>Tiêu đề thông báo</label><input class="input" name="title" placeholder="VD: Bảo trì làn cổng số 01 Toyota Mỹ Đình" required /></div>
+              <div class="bento-2" style="gap:10px">
+                <div class="field">
+                  <label>Mức độ</label>
+                  <select class="select" name="severity">
+                    <option value="INFO">Thông tin</option>
+                    <option value="WARN">Cảnh báo</option>
+                    <option value="DANGER">Khẩn cấp</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Phạm vi</label>
+                  <select class="select" name="target">
+                    <option value="ALL">Tất cả bãi Toyota</option>
+                    ${state.lots.map((l) => `<option value="${l.id}">${TPK.escHtml(l.shortName)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="field"><label>Nội dung chi tiết</label><textarea class="textarea" name="body" rows="2" placeholder="Hướng dẫn tài xế di chuyển hoặc thông báo ưu đãi..." required></textarea></div>
+              <button type="submit" class="btn btn-primary btn-full">${TPK.ic('send', 'ic-sm')} Phát thông báo ngay</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">${TPK.ic('sensor')} Ma trận ngưỡng Cảm biến kép &amp; LPR — ${TPK.escHtml(selectedLot.shortName)}</h3>
+          </div>
+          <div class="matrix-6">
+            <div class="matrix-card ${maxMag >= state.config.magThreshold ? '' : ''}">
+              <div class="muted" style="font-size:12px">Từ trường cực đại |ΔB|</div>
+              <div class="kpi-val tabular">+${maxMag.toFixed(1)} µT</div>
+              <div class="muted" style="font-size:11.5px;margin-top:4px">Ngưỡng có xe: ≥ ${state.config.magThreshold} µT</div>
+            </div>
+            <div class="matrix-card">
+              <div class="muted" style="font-size:12px">Siêu âm gần nhất</div>
+              <div class="kpi-val tabular">${minUltra} cm</div>
+              <div class="muted" style="font-size:11.5px;margin-top:4px">Ngưỡng có xe: ≤ ${state.config.ultraThreshold} cm</div>
+            </div>
+            <div class="matrix-card ${minCamConf < state.config.lprMinConfidence ? 'is-warn' : ''}">
+              <div class="muted" style="font-size:12px">Độ tin cậy OCR LPR</div>
+              <div class="kpi-val tabular">${minCamConf}%</div>
+              <div class="muted" style="font-size:11.5px;margin-top:4px">Ngưỡng mở cổng: ≥ ${state.config.lprMinConfidence}%</div>
+            </div>
+            <div class="matrix-card ${mismatchCount ? 'is-warn' : ''}">
+              <div class="muted" style="font-size:12px">Ô lệch 2 cảm biến</div>
+              <div class="kpi-val tabular">${mismatchCount} ô</div>
+              <div class="muted" style="font-size:11.5px;margin-top:4px">So sánh AMR vs Siêu âm</div>
+            </div>
+            <div class="matrix-card ${selectedLot.status === 'OFFLINE' ? 'is-danger' : ''}">
+              <div class="muted" style="font-size:12px">Độ trễ Gateway MQTT</div>
+              <div class="kpi-val tabular">${selectedLot.gatewayLatencyMs} ms</div>
+              <div class="muted" style="font-size:11.5px;margin-top:4px">Sức khỏe: ${selectedLot.gatewayHealth}%</div>
+            </div>
+            <div class="matrix-card">
+              <div class="muted" style="font-size:12px">Pin node thấp nhất</div>
+              <div class="kpi-val tabular">${minBat}%</div>
+              <div class="muted" style="font-size:11.5px;margin-top:4px">Cảnh báo thay pin: &lt; 20%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">${TPK.ic('wrench')} Mô phỏng sự cố &amp; Kịch bản xử lý (6 Playbooks)</h3>
+              <p class="card-sub">Bấm nút kịch bản nhanh để kiểm tra hệ thống cảnh báo hoặc thao tác từng bước xử lý</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="demo-chip" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="LPR_LOW_CONF">📷 Biển mờ</button>
+              <button type="button" class="demo-chip" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="SENSOR_MISMATCH">⚠️ Lệch CB</button>
+              <button type="button" class="demo-chip" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="BARRIER_JAM">🚧 Kẹt Barrier</button>
+              <button type="button" class="demo-chip" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="BLACKLIST_ALERT">🚨 Blacklist</button>
+              <button type="button" class="demo-chip" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="GATEWAY_OFFLINE">📡 Mất mạng</button>
+              <button type="button" class="demo-chip" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="NORMAL">✅ Bình thường</button>
+            </div>
+          </div>
+
+          <div class="playbook-grid">
+            ${state.playbooks
+              .map(
+                (pb) => `<div class="playbook-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <strong style="font-size:14px">${TPK.escHtml(pb.title)}</strong>
+                    <button type="button" class="btn btn-secondary btn-xs" data-action="sim-scenario" data-lot="${selectedLot.id}" data-sc="${pb.scenarioId}">Kích hoạt thử</button>
+                  </div>
+                  <p class="muted" style="font-size:12px;line-height:1.45">${TPK.escHtml(pb.trigger)}</p>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+                    ${pb.steps
+                      .map(
+                        (st) => `<button type="button" class="btn btn-${st.style === 'secondary' ? 'secondary' : 'outline-' + st.style} btn-xs" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="${st.action}">${TPK.escHtml(st.label)}</button>`
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="bento-2">
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">${TPK.ic('wrench')} Cấu hình ngưỡng Cảm biến kép &amp; Bảng giá</h3>
+            </div>
+            <form id="configForm">
+              <div class="bento-2" style="gap:10px">
+                <div class="field"><label>Ngưỡng từ trường ΔB (µT)</label><input class="input tabular" type="number" name="magThreshold" value="${state.config.magThreshold}" /></div>
+                <div class="field"><label>Ngưỡng siêu âm (cm)</label><input class="input tabular" type="number" name="ultraThreshold" value="${state.config.ultraThreshold}" /></div>
+                <div class="field"><label>Ngưỡng LPR tối thiểu (%)</label><input class="input tabular" type="number" name="lprMinConfidence" value="${state.config.lprMinConfidence}" /></div>
+                <div class="field"><label>Miễn phí đầu (phút)</label><input class="input tabular" type="number" name="freeMinutes" value="${state.config.freeMinutes}" /></div>
+                <div class="field"><label>Phí giờ đầu (đ)</label><input class="input tabular" type="number" step="1000" name="firstHourFee" value="${state.config.firstHourFee}" /></div>
+                <div class="field"><label>Phí giờ tiếp theo (đ)</label><input class="input tabular" type="number" step="1000" name="nextHourFee" value="${state.config.nextHourFee}" /></div>
+                <div class="field"><label>Giảm giá xe Toyota (%)</label><input class="input tabular" type="number" name="toyotaDiscountPct" value="${state.config.toyotaDiscountPct}" /></div>
+                <div class="field"><label>Thời gian giữ chỗ (phút)</label><input class="input tabular" type="number" name="reserveHoldMinutes" value="${state.config.reserveHoldMinutes}" /></div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Lưu cấu hình hệ thống</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">${TPK.ic('alert')} Trung tâm cảnh báo (${openAlerts.length} mở)</h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-secondary btn-xs" data-action="toggle-siren">🔔 Còi web: ${state.config.sirenEnabled ? 'Bật' : 'Tắt'}</button>
+                <button type="button" class="btn ${ui.alertFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'} btn-xs" data-action="filter-alerts" data-filter="ALL">Tất cả</button>
+                <button type="button" class="btn ${ui.alertFilter === 'NEW' ? 'btn-primary' : 'btn-secondary'} btn-xs" data-action="filter-alerts" data-filter="NEW">Mới</button>
+              </div>
+            </div>
+            <div class="list-stack" style="max-height:360px;overflow-y:auto">
+              ${filteredAlerts
+                .map(
+                  (a) => `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:6px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <strong style="font-size:13px">${TPK.escHtml(a.title)}</strong>
+                      <span class="pill ${a.status === 'RESOLVED' ? 'pill-ok' : a.severity === 'DANGER' ? 'pill-danger' : 'pill-warn'}">${a.status}</span>
+                    </div>
+                    <div class="muted" style="font-size:12px">${TPK.escHtml(a.message)} · ${a.lotId} (${a.bayId})</div>
+                    ${
+                      a.status !== 'RESOLVED'
+                        ? `<div style="display:flex;gap:6px">
+                            ${a.status === 'NEW' ? `<button type="button" class="btn btn-secondary btn-xs" data-action="ack-alert" data-id="${a.id}">Xác nhận</button>` : ''}
+                            <button type="button" class="btn btn-outline-ok btn-xs" data-action="resolve-alert" data-id="${a.id}">Đánh dấu đã xử lý</button>
+                          </div>`
+                        : ''
+                    }
+                  </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">${TPK.ic('book')} Nhật ký kiểm toán điều hành (Audit Log)</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Thời gian</th><th>Tác nhân</th><th>Trạm</th><th>Hành động</th><th>Chi tiết</th></tr></thead>
+              <tbody>
+                ${state.auditLogs
+                  .slice(0, 12)
+                  .map(
+                    (lg) => `<tr>
+                      <td class="mono">${TPK.fmtTime(lg.ts)}</td>
+                      <td class="mono">${TPK.escHtml(lg.actor)}</td>
+                      <td class="mono">${TPK.escHtml(lg.lotId)}</td>
+                      <td><span class="pill">${TPK.escHtml(lg.action)}</span></td>
+                      <td>${TPK.escHtml(lg.detail)}</td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    },
+
+    customers(state) {
+      const customers = state.users.filter((u) => u.role !== 'admin');
+      const totalBalances = customers.reduce((s, u) => s + u.balance, 0);
+      const totalSpent = customers.reduce((s, u) => s + u.totalSpent, 0);
+      const avgRating = state.feedback.length
+        ? (state.feedback.reduce((s, f) => s + f.rating, 0) / state.feedback.length).toFixed(2)
+        : '5.00';
+
+      return `
+        <div class="kpi-grid-4">
+          <div class="kpi-card"><div class="kpi-top"><span>Chủ xe Toyota đăng ký</span><span class="kpi-ic">${TPK.ic('users', 'ic-sm')}</span></div><div class="kpi-val tabular">${customers.length}</div><div class="kpi-foot">Đã gắn biển số LPR</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Tổng doanh thu từ khách</span><span class="kpi-ic">${TPK.ic('wallet', 'ic-sm')}</span></div><div class="kpi-val tabular">${TPK.fmtMoney(totalSpent)}</div><div class="kpi-foot">Thanh toán không chạm</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Tổng số dư ví khách</span><span class="kpi-ic">${TPK.ic('car', 'ic-sm')}</span></div><div class="kpi-val tabular">${TPK.fmtMoney(totalBalances)}</div><div class="kpi-foot">Ví Toyota Pay</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Điểm hài lòng TB</span><span class="kpi-ic">${TPK.ic('star', 'ic-sm')}</span></div><div class="kpi-val tabular text-warn">${avgRating} ★</div><div class="kpi-foot">${state.feedback.length} lượt đánh giá</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">${TPK.ic('users')} Danh sách chủ xe &amp; Ví Toyota Pay</h3>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="export-customers">${TPK.ic('download', 'ic-sm')} Xuất CSV người dùng</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Khách hàng</th><th>Liên hệ</th><th>Dòng xe Toyota</th><th>Biển số</th><th>Lượt đỗ</th><th>Đã chi</th><th>Số dư ví</th><th>Thao tác</th></tr></thead>
+              <tbody>
+                ${customers
+                  .map(
+                    (c) => `<tr>
+                      <td><strong>${TPK.escHtml(c.name)}</strong><div class="muted mono" style="font-size:11px">${TPK.escHtml(c.rfid)}</div></td>
+                      <td>${TPK.escHtml(c.phone)}<div class="muted" style="font-size:11.5px">${TPK.escHtml(c.email)}</div></td>
+                      <td>${TPK.escHtml(c.vehicleModel)}</td>
+                      <td class="mono"><strong>${TPK.escHtml(c.plate)}</strong></td>
+                      <td class="tabular">${c.totalVisits}</td>
+                      <td class="tabular">${TPK.fmtMoney(c.totalSpent)}</td>
+                      <td class="tabular text-ok"><strong>${TPK.fmtMoney(c.balance)}</strong></td>
+                      <td><button type="button" class="btn btn-outline-ok btn-xs" data-action="credit-user-modal" data-user="${c.id}">+ Cộng tiền</button></td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">${TPK.ic('star')} Phản hồi &amp; Góp ý khách hàng</h3>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="export-feedback">${TPK.ic('download', 'ic-sm')} Xuất CSV góp ý</button>
+          </div>
+          <div class="list-stack">
+            ${state.feedback
+              .map(
+                (fb) => `<div class="list-row">
+                  <div>
+                    <strong>${TPK.escHtml(fb.userName)} (${TPK.escHtml(fb.plate)}) · ${TPK.escHtml(fb.topic)}</strong>
+                    <div class="text-2" style="font-size:13px;margin-top:3px">${TPK.escHtml(fb.comment)}</div>
+                  </div>
+                  <div style="text-align:right;white-space:nowrap">
+                    <div style="color:#FBBF24">${'★'.repeat(fb.rating)}</div>
+                    <div class="muted" style="font-size:11.5px">${TPK.fmtDateTime(fb.ts)}</div>
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    },
+
+    rewards(state) {
+      return `
+        <div class="bento-2">
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">${TPK.ic('gift')} Phát hành mã ưu đãi Toyota Club</h3>
+            </div>
+            <form id="createVoucherForm">
+              <div class="bento-2" style="gap:10px">
+                <div class="field"><label>Mã ưu đãi (Code)</label><input class="input mono" name="code" placeholder="VD: TOYOTA30" required /></div>
+                <div class="field">
+                  <label>Loại giảm</label>
+                  <select class="select" name="type">
+                    <option value="fixed">Giảm tiền cố định (đ)</option>
+                    <option value="percent">Giảm theo phần trăm (%)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Giá trị giảm</label><input class="input tabular" type="number" name="amount" value="20000" required /></div>
+                <div class="field"><label>Giảm tối đa (đ)</label><input class="input tabular" type="number" name="maxCap" value="30000" /></div>
+              </div>
+              <div class="field"><label>Tiêu đề chương trình</label><input class="input" name="title" placeholder="VD: Tuần lễ tri ân bảo dưỡng Toyota" required /></div>
+              <div class="field"><label>Mô tả ngắn</label><input class="input" name="desc" placeholder="Áp dụng khi thanh toán qua Ví Toyota Pay." /></div>
+              <button type="submit" class="btn btn-primary btn-full">Phát hành mã ưu đãi</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">${TPK.ic('book')} Danh sách Voucher đang hoạt động (${state.vouchers.length})</h3>
+            </div>
+            <div class="list-stack">
+              ${state.vouchers
+                .map(
+                  (v) => `<div class="list-row">
+                    <div>
+                      <strong><span class="mono text-primary">${TPK.escHtml(v.code)}</span> · ${TPK.escHtml(v.title)}</strong>
+                      <div class="muted" style="font-size:12px">${v.type === 'fixed' ? 'Giảm ' + TPK.fmtMoney(v.amount) : 'Giảm ' + v.amount + '% (tối đa ' + TPK.fmtMoney(v.maxCap) + ')'}</div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-xs" data-action="broadcast-voucher" data-code="${TPK.escHtml(v.code)}" data-title="${TPK.escHtml(v.title)}">Phát thông báo</button>
+                  </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    },
+
+    guide() {
+      return `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">${TPK.ic('shield')} Quy trình vận hành Trung tâm điều hành NOC</h3>
+              <p class="card-sub">Hướng dẫn thao tác các tính năng quản trị bãi đỗ thông minh Toyota</p>
+            </div>
+          </div>
+          <div class="list-stack">
+            <div class="list-row"><div><strong>1. Giám sát toàn mạng lưới &amp; Sơ đồ 24 ô</strong><div class="muted" style="font-size:12.5px">Xem trực tiếp phân bổ ô Trống/Có xe/Lệch cảm biến và độ trễ Gateway tại 3 bãi Toyota.</div></div><button type="button" class="btn btn-secondary btn-xs" data-nav="lots">Mở Mạng lưới</button></div>
+            <div class="list-row"><div><strong>2. Hiệu chuẩn cảm biến Từ trường &amp; Siêu âm</strong><div class="muted" style="font-size:12.5px">Trong mục Cảm biến &amp; LPR, admin có thể hiệu chuẩn lại baseline ΔB hoặc khóa/mở từng Barrier.</div></div><button type="button" class="btn btn-secondary btn-xs" data-nav="sensors">Mở Cảm biến</button></div>
+            <div class="list-row"><div><strong>3. Mô phỏng sự cố &amp; Chạy Playbook</strong><div class="muted" style="font-size:12.5px">Thử ngay 6 kịch bản (Biển mờ &lt;85%, Lệch cảm biến, Kẹt Barrier, Xe Blacklist, Mất mạng) và xử lý 1 chạm.</div></div><button type="button" class="btn btn-primary btn-xs" data-nav="operations">Mở Sự cố</button></div>
+            <div class="list-row"><div><strong>4. Xuất báo cáo CSV &amp; Cộng tiền hỗ trợ</strong><div class="muted" style="font-size:12.5px">Quản lý ví khách hàng, xuất file CSV người dùng và phản hồi đánh giá.</div></div><button type="button" class="btn btn-secondary btn-xs" data-nav="customers">Mở Khách hàng</button></div>
+          </div>
+        </div>
+      `;
+    },
+
+    profile(state, user) {
+      return TPK.CustomerViews.profile(state, user);
+    }
+  };
+})();

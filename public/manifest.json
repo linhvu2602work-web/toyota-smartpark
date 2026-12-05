@@ -1,0 +1,16 @@
+{
+  "name": "Toyota SmartPark — Bãi đỗ xe thông minh LPR",
+  "short_name": "Toyota SmartPark",
+  "description": "Hệ thống quản lý bãi đỗ xe thông minh sử dụng cảm biến từ trường/siêu âm kết hợp nhận diện biển số tự động (LPR) thương hiệu Toyota",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "theme_color": "#EB0A1E",
+  "background_color": "#070A12",
+  "icons": [
+    {
+      "src": "assets/toyota-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
