@@ -801,23 +801,41 @@ html[data-theme="light"] .auth-left {
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.35;
-  color: #F8FAFC;
-  text-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
-  animation: authSloganIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-slogan-accent {
-  background: linear-gradient(95deg, #FF4D5E 0%, #FF8E72 52%, #FFD6C9 100%);
+  background-image: linear-gradient(
+    90deg,
+    #F8FAFC 0%,
+    #CBD5E1 16%,
+    #FF3B4E 36%,
+    #FF8A65 50%,
+    #FFD6C9 64%,
+    #CBD5E1 84%,
+    #F8FAFC 100%
+  );
+  background-size: 200% 100%;
+  background-position: 200% 50%;
+  background-repeat: repeat;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px rgba(235, 10, 30, 0.25));
+  animation:
+    authSloganIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    authSloganFlow 4.2s linear infinite;
+}
+
+.auth-slogan-accent {
   font-weight: 800;
-  filter: drop-shadow(0 0 18px rgba(235, 10, 30, 0.42));
+  color: inherit;
 }
 
 @keyframes authSloganIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes authSloganFlow {
+  0% { background-position: 200% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 .auth-review-box {
