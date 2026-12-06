@@ -243,6 +243,7 @@
     authEl.hidden = false;
     appEl.hidden = true;
     document.body.classList.remove('mobile-preview');
+    document.body.classList.remove('role-admin');
 
     const state = TPK.Engine.getState();
     const ui = TPK.Engine.getUi();
@@ -504,6 +505,7 @@
     appEl.className = isAdmin
       ? 'app role-admin admin-shell'
       : `app role-customer ${ui.mobilePreview ? 'is-mobile' : ''}`;
+    document.body.classList.toggle('role-admin', isAdmin);
     document.body.classList.toggle('mobile-preview', !isAdmin && Boolean(ui.mobilePreview));
 
     const navItems = isAdmin ? ADMIN_NAV : CUSTOMER_NAV;
@@ -1179,6 +1181,10 @@
           break;
         case 'filter-alerts':
           ui.alertFilter = actEl.getAttribute('data-filter') || 'ALL';
+          renderApp();
+          break;
+        case 'filter-sensor-lot':
+          ui.sensorLotFilter = actEl.getAttribute('data-filter') || 'ALL';
           renderApp();
           break;
         case 'ack-alert':

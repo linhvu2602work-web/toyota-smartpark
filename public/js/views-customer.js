@@ -106,15 +106,15 @@
             <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Tín hiệu hợp nhất Từ trường + Siêu âm</div>
             ${TPK.renderDualSensorChart(lotHist)}
           </div>
-          <div class="barrier-quick-grid" style="margin-top:10px">
+          <div class="barrier-quick-stack" style="margin-top:10px">
             ${[camIn, camOut]
               .map(
-                (cam, idx) => `<div class="barrier-quick-box">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                (cam, idx) => `<div class="barrier-quick-row">
+                  <div class="barrier-quick-meta">
                     <strong class="mono" style="font-size:11.5px">${cam.id} (${idx === 0 ? 'Vào' : 'Ra'})</strong>
                     <span class="pill ${cam.barrier === 'OPEN' ? 'pill-ok' : cam.barrier === 'JAMMED' ? 'pill-warn' : cam.barrier === 'LOCKED' ? 'pill-danger' : ''}" style="padding:1px 7px;font-size:10px">${cam.barrier}</span>
                   </div>
-                  <div style="display:flex;gap:5px;flex-wrap:wrap">
+                  <div class="barrier-quick-btns">
                     <button type="button" class="btn btn-outline-ok btn-xs" data-action="barrier-ctrl" data-lot="${selectedLot.id}" data-cam="${cam.id}" data-bact="OPEN">Mở</button>
                     <button type="button" class="btn btn-secondary btn-xs" data-action="barrier-ctrl" data-lot="${selectedLot.id}" data-cam="${cam.id}" data-bact="CLOSED">Đóng</button>
                     <button type="button" class="btn btn-outline-danger btn-xs" data-action="barrier-ctrl" data-lot="${selectedLot.id}" data-cam="${cam.id}" data-bact="LOCKED">Khóa</button>
@@ -231,11 +231,10 @@
                 isAdmin
                   ? `<button type="button" class="btn btn-secondary btn-xs" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="CALIBRATE_BAYS">Hiệu chuẩn CB</button>
                      <button type="button" class="btn btn-outline-ok btn-xs" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="RESTORE_ALL">Khôi phục trạm</button>`
-                  : ''
+                  : `<span class="pill pill-ok">Xanh: Trống</span>
+                     <span class="pill pill-danger">Đỏ: Có xe</span>
+                     <span class="pill pill-warn">Vàng: Giữ chỗ / Lệch CB</span>`
               }
-              <span class="pill pill-ok">Xanh: Trống</span>
-              <span class="pill pill-danger">Đỏ: Có xe</span>
-              <span class="pill pill-warn">Vàng: Giữ chỗ / Lệch CB</span>
             </div>
           </div>
 
@@ -243,6 +242,18 @@
             <div class="gate-strip">
               ${gateStripHtml}
             </div>
+            ${
+              isAdmin
+                ? `<div class="schematic-legend-bar">
+                    <span class="muted" style="font-size:11.5px;font-weight:600">Trạng thái LED &amp; Cảm biến kép:</span>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                      <span class="pill pill-ok">Xanh: Trống</span>
+                      <span class="pill pill-danger">Đỏ: Có xe</span>
+                      <span class="pill pill-warn">Vàng: Giữ chỗ / Lệch CB</span>
+                    </div>
+                  </div>`
+                : ''
+            }
 
             <div class="driving-lane">
               <span>➜ Làn xe vào (Cảm biến vòng từ + LPR AI)</span>

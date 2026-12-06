@@ -16,41 +16,57 @@
       const avgConf = state.lprLogs.length
         ? (state.lprLogs.reduce((s, x) => s + Number(x.confidence || 98), 0) / state.lprLogs.length).toFixed(1)
         : '98.5';
+      const occPct = Math.round((occCount / Math.max(1, allBays.length)) * 100);
+      const latencies = state.lots.map((l) => Number(l.gatewayLatencyMs || 25));
+      const minLat = Math.min(...latencies);
+      const maxLat = Math.max(...latencies);
+      const pctOf = (n) => Math.round((n / Math.max(1, allBays.length)) * 100);
 
       return `
-        <div class="hero-banner">
-          <div style="position:relative;z-index:2">
-            <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.14);font-size:12px;font-weight:700;margin-bottom:8px">
+        <div class="hero-banner noc-hero">
+          <div class="noc-hero-copy">
+            <div class="noc-hero-badge">
               ${TPK.toyotaEmblem(16)} TOYOTA SMARTPARK · TRUNG TÂM ĐIỀU HÀNH NOC
             </div>
             <h2 style="font-size:clamp(22px,2.5vw,30px);font-weight:800">Giám sát ${onlineLots}/${totalLots} Bãi đỗ · ${allBays.length} Cảm biến kép</h2>
-            <p style="opacity:0.88;font-size:13.5px;margin-top:6px">
+            <p style="opacity:0.9;font-size:13.5px;margin-top:6px;max-width:600px">
               Hiện có <strong>${availCount} ô trống</strong>, <strong>${occCount} xe đang đỗ</strong>, <strong>${openAlerts} cảnh báo mở</strong> · Camera LPR OCR trung bình <strong>${avgConf}%</strong>.
             </p>
+            <div class="noc-hero-chips">
+              <span class="noc-chip">OCR TB: <strong>${avgConf}%</strong></span>
+              <span class="noc-chip">Gateway: <strong>${minLat}–${maxLat} ms</strong></span>
+              <span class="noc-chip">Sẵn sàng: <strong>${availCount}/${allBays.length} ô</strong></span>
+            </div>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
-            <button type="button" class="btn btn-secondary" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28)" data-nav="sensors">${TPK.ic('sensor', 'ic-sm')} Đội cảm biến &amp; LPR</button>
-            <button type="button" class="btn btn-primary" data-nav="operations">${TPK.ic('shield', 'ic-sm')} Giám sát &amp; Sự cố</button>
+          <div class="noc-hero-right">
+            <div class="noc-hero-gauge">
+              ${TPK.renderRingGauge(occPct, `${occPct}%`, 'Lấp đầy', '#38BDF8')}
+            </div>
+            <div class="noc-hero-actions">
+              <button type="button" class="btn btn-secondary" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28)" data-nav="sensors">${TPK.ic('sensor', 'ic-sm')} Đội cảm biến &amp; LPR</button>
+              <button type="button" class="btn btn-primary" data-nav="operations">${TPK.ic('shield', 'ic-sm')} Giám sát &amp; Sự cố</button>
+            </div>
           </div>
         </div>
 
         <div class="kpi-grid-4">
-          <div class="kpi-card">
+          <div class="kpi-card kpi-accent-blue">
             <div class="kpi-top"><span>Doanh thu 7 ngày</span><span class="kpi-ic">${TPK.ic('wallet', 'ic-sm')}</span></div>
             <div class="kpi-val tabular">${TPK.fmtMoney(weekRev)}</div>
             <div class="kpi-foot">Tự động qua Ví Toyota Pay</div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-top"><span>Lượt nhận diện LPR</span><span class="kpi-ic">${TPK.ic('camera', 'ic-sm')}</span></div>
+          <div class="kpi-card kpi-accent-violet">
+            <div class="kpi-top"><span>Lượt nhận diện LPR</span><span class="kpi-ic" style="background:var(--violet-soft);color:var(--violet)">${TPK.ic('camera', 'ic-sm')}</span></div>
             <div class="kpi-val tabular">${state.lprLogs.length} lượt</div>
             <div class="kpi-foot">OCR trung bình ${avgConf}%</div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-top"><span>Tỷ lệ lấp đầy mạng lưới</span><span class="kpi-ic">${TPK.ic('car', 'ic-sm')}</span></div>
-            <div class="kpi-val tabular">${Math.round((occCount / Math.max(1, allBays.length)) * 100)}%</div>
+          <div class="kpi-card kpi-accent-emerald">
+            <div class="kpi-top"><span>Tỷ lệ lấp đầy mạng lưới</span><span class="kpi-ic" style="background:var(--ok-soft);color:var(--ok)">${TPK.ic('car', 'ic-sm')}</span></div>
+            <div class="kpi-val tabular">${occPct}%</div>
+            <div class="kpi-mini-bar"><span style="width:${occPct}%"></span></div>
             <div class="kpi-foot">${occCount}/${allBays.length} ô đang có xe</div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card ${openAlerts ? 'kpi-accent-danger' : 'kpi-accent-emerald'}">
             <div class="kpi-top"><span>Cảnh báo chưa xử lý</span><span class="kpi-ic" style="background:${openAlerts ? 'var(--danger-soft)' : 'var(--ok-soft)'};color:${openAlerts ? 'var(--danger)' : 'var(--ok)'}">${TPK.ic('alert', 'ic-sm')}</span></div>
             <div class="kpi-val tabular ${openAlerts ? 'text-danger' : 'text-ok'}">${openAlerts} sự cố</div>
             <div class="kpi-foot">${faultCount} ô lệch CB / bảo trì</div>
@@ -76,12 +92,19 @@
                   <h3 class="card-title">${TPK.ic('sensor')} Phân bổ ${allBays.length} ô cảm biến kép</h3>
                   <p class="card-sub">Tổng hợp trạng thái trên toàn 3 bãi đỗ Toyota</p>
                 </div>
+                <span class="pill tabular">${allBays.length} node</span>
               </div>
-              <div class="list-stack">
-                <div class="list-row" style="padding:9px 12px"><span>Sẵn sàng (LED Xanh)</span><strong class="text-ok tabular">${availCount} ô</strong></div>
-                <div class="list-row" style="padding:9px 12px"><span>Đang đỗ (LED Đỏ)</span><strong class="text-danger tabular">${occCount} ô</strong></div>
-                <div class="list-row" style="padding:9px 12px"><span>Giữ chỗ (LED Vàng)</span><strong class="text-warn tabular">${resCount} ô</strong></div>
-                <div class="list-row" style="padding:9px 12px"><span>Lệch CB / Bảo trì</span><strong class="tabular">${faultCount} ô</strong></div>
+              <div class="bay-dist-bar" title="Tỷ lệ trạng thái 24 ô đỗ">
+                ${availCount ? `<span class="seg-avail" style="flex:${availCount}"></span>` : ''}
+                ${occCount ? `<span class="seg-occ" style="flex:${occCount}"></span>` : ''}
+                ${resCount ? `<span class="seg-res" style="flex:${resCount}"></span>` : ''}
+                ${faultCount ? `<span class="seg-fault" style="flex:${faultCount}"></span>` : ''}
+              </div>
+              <div class="list-stack" style="margin-top:10px">
+                <div class="list-row" style="padding:9px 12px"><span>Sẵn sàng (LED Xanh)</span><strong class="text-ok tabular">${availCount} ô · ${pctOf(availCount)}%</strong></div>
+                <div class="list-row" style="padding:9px 12px"><span>Đang đỗ (LED Đỏ)</span><strong class="text-danger tabular">${occCount} ô · ${pctOf(occCount)}%</strong></div>
+                <div class="list-row" style="padding:9px 12px"><span>Giữ chỗ (LED Vàng)</span><strong class="text-warn tabular">${resCount} ô · ${pctOf(resCount)}%</strong></div>
+                <div class="list-row" style="padding:9px 12px"><span>Lệch CB / Bảo trì</span><strong class="tabular">${faultCount} ô · ${pctOf(faultCount)}%</strong></div>
               </div>
             </div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
@@ -96,8 +119,9 @@
             .map((lot) => {
               const av = lot.bays.filter((b) => b.fusionState === 'AVAILABLE').length;
               const oc = lot.bays.filter((b) => b.fusionState === 'OCCUPIED').length;
+              const lotOccPct = Math.round((oc / Math.max(1, lot.bays.length)) * 100);
               const camIn = lot.cameras[0];
-              return `<div class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+              return `<div class="card card-hover ${lot.status === 'ONLINE' ? 'lot-card-online' : 'lot-card-offline'}" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
                 <div>
                   <div class="card-head" style="margin-bottom:12px">
                     <div>
@@ -106,16 +130,21 @@
                     </div>
                     <span class="pill ${lot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${lot.status}</span>
                   </div>
+                  <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:6px">
+                    <span class="muted">Độ lấp đầy trạm</span>
+                    <strong class="tabular">${lotOccPct}% (${oc}/${lot.bays.length})</strong>
+                  </div>
+                  <div class="progress-track" style="height:6px;margin-bottom:12px"><div class="progress-fill" style="width:${lotOccPct}%"></div></div>
                   <div class="lot-mini-grid">
                     ${lot.bays
                       .map(
-                        (b) => `<span class="lot-mini-cell" title="${b.id}: ${b.fusionState}" style="background:${
+                        (b) => `<button type="button" class="lot-mini-cell" data-action="inspect-bay" data-lot="${lot.id}" data-bay="${b.id}" title="${b.id}: ${b.fusionState} (Bấm chẩn đoán node)" style="background:${
                           b.fusionState === 'AVAILABLE'
                             ? 'var(--ok-soft)'
                             : b.fusionState === 'OCCUPIED'
                             ? 'var(--danger-soft)'
                             : 'var(--warn-soft)'
-                        };color:${b.fusionState === 'AVAILABLE' ? 'var(--ok)' : b.fusionState === 'OCCUPIED' ? 'var(--danger)' : 'var(--warn)'}">${b.id}</span>`
+                        };color:${b.fusionState === 'AVAILABLE' ? 'var(--ok)' : b.fusionState === 'OCCUPIED' ? 'var(--danger)' : 'var(--warn)'}">${b.id}</button>`
                       )
                       .join('')}
                   </div>
@@ -138,17 +167,27 @@
     },
 
     sensors(state) {
+      const ui = TPK.Engine.getUi();
       const allBays = state.lots.flatMap((l) => l.bays.map((b) => ({ lot: l, bay: b })));
       const allCams = state.lots.flatMap((l) => l.cameras.map((c) => ({ lot: l, cam: c })));
       const okBays = allBays.filter((x) => x.bay.fusionState === 'AVAILABLE' || x.bay.fusionState === 'OCCUPIED' || x.bay.fusionState === 'RESERVED').length;
       const badBays = allBays.length - okBays;
+      const sensorFilter = ui.sensorLotFilter || 'ALL';
+      const filteredBays = allBays.filter(({ lot, bay }) => {
+        if (sensorFilter === 'ALL') return true;
+        if (sensorFilter === 'FAULT') return bay.fusionState === 'MISMATCH' || bay.fusionState === 'MAINTENANCE';
+        return lot.id === sensorFilter;
+      });
+      const defaultLot = state.lots[0];
+      const defaultBays = defaultLot ? defaultLot.bays : [];
+      const lastResp = ui.lastIoTResponse;
 
       return `
         <div class="kpi-grid-4">
-          <div class="kpi-card"><div class="kpi-top"><span>Tổng node cảm biến kép</span><span class="kpi-ic">${TPK.ic('sensor', 'ic-sm')}</span></div><div class="kpi-val tabular">${allBays.length} node</div><div class="kpi-foot">AMR Từ trường + Siêu âm 40kHz</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Đồng thuận Sensor Fusion</span><span class="kpi-ic" style="background:var(--ok-soft);color:var(--ok)">${TPK.ic('check', 'ic-sm')}</span></div><div class="kpi-val tabular text-ok">${okBays}/${allBays.length}</div><div class="kpi-foot">Độ chính xác trung bình 99.1%</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Node lệch / Bảo trì</span><span class="kpi-ic" style="background:var(--warn-soft);color:var(--warn)">${TPK.ic('alert', 'ic-sm')}</span></div><div class="kpi-val tabular ${badBays ? 'text-warn' : ''}">${badBays}</div><div class="kpi-foot">Cần hiệu chuẩn từ trường</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Camera LPR AI</span><span class="kpi-ic">${TPK.ic('camera', 'ic-sm')}</span></div><div class="kpi-val tabular">${allCams.length}/${allCams.length}</div><div class="kpi-foot">Độ trễ 105–125 ms @ 30 FPS</div></div>
+          <div class="kpi-card kpi-accent-blue"><div class="kpi-top"><span>Tổng node cảm biến kép</span><span class="kpi-ic">${TPK.ic('sensor', 'ic-sm')}</span></div><div class="kpi-val tabular">${allBays.length} node</div><div class="kpi-foot">AMR Từ trường + Siêu âm 40kHz</div></div>
+          <div class="kpi-card kpi-accent-emerald"><div class="kpi-top"><span>Đồng thuận Sensor Fusion</span><span class="kpi-ic" style="background:var(--ok-soft);color:var(--ok)">${TPK.ic('check', 'ic-sm')}</span></div><div class="kpi-val tabular text-ok">${okBays}/${allBays.length}</div><div class="kpi-foot">Độ chính xác trung bình 99.1%</div></div>
+          <div class="kpi-card kpi-accent-warn"><div class="kpi-top"><span>Node lệch / Bảo trì</span><span class="kpi-ic" style="background:var(--warn-soft);color:var(--warn)">${TPK.ic('alert', 'ic-sm')}</span></div><div class="kpi-val tabular ${badBays ? 'text-warn' : ''}">${badBays}</div><div class="kpi-foot">Cần hiệu chuẩn từ trường</div></div>
+          <div class="kpi-card kpi-accent-violet"><div class="kpi-top"><span>Camera LPR AI</span><span class="kpi-ic" style="background:var(--violet-soft);color:var(--violet)">${TPK.ic('camera', 'ic-sm')}</span></div><div class="kpi-val tabular">${allCams.length}/${allCams.length}</div><div class="kpi-foot">Độ trễ 105–125 ms @ 30 FPS</div></div>
         </div>
 
         <div class="card">
@@ -162,14 +201,18 @@
           <div class="bento-3">
             ${allCams
               .map(
-                ({ lot, cam }) => `<div class="matrix-card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                    <strong>${cam.id}</strong>
+                ({ lot, cam }) => `<div class="cam-unit-card">
+                  <div class="cam-unit-head">
+                    <span class="cam-live-badge"><span class="pulse-dot ${cam.barrier === 'LOCKED' || cam.barrier === 'JAMMED' ? 'danger' : ''}"></span> <strong>${cam.id}</strong></span>
                     <span class="pill ${cam.barrier === 'OPEN' ? 'pill-ok' : cam.barrier === 'JAMMED' ? 'pill-warn' : cam.barrier === 'LOCKED' ? 'pill-danger' : ''}">${cam.barrier}</span>
                   </div>
                   <div class="muted" style="font-size:12px">${TPK.escHtml(lot.shortName)} · ${TPK.escHtml(cam.label)}</div>
-                  <div class="mono" style="font-size:12.5px;margin:8px 0">Biển cuối: <strong>${TPK.escHtml(cam.lastPlate)}</strong> (${cam.lastConf}%)</div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <div class="cam-plate-row">
+                    <span class="cam-plate-chip">${TPK.escHtml(cam.lastPlate)}</span>
+                    <span class="pill ${cam.lastConf >= state.config.lprMinConfidence ? 'pill-ok' : 'pill-warn'} tabular" style="padding:2px 8px;font-size:11px">${cam.lastConf}% OCR</span>
+                  </div>
+                  <div class="cam-conf-bar"><span style="width:${Math.min(100, Number(cam.lastConf || 98))}%"></span></div>
+                  <div class="cam-ctrl-bar">
                     <button type="button" class="btn btn-outline-ok btn-xs" data-action="barrier-ctrl" data-lot="${lot.id}" data-cam="${cam.id}" data-bact="OPEN">Mở</button>
                     <button type="button" class="btn btn-secondary btn-xs" data-action="barrier-ctrl" data-lot="${lot.id}" data-cam="${cam.id}" data-bact="CLOSED">Đóng</button>
                     <button type="button" class="btn btn-outline-danger btn-xs" data-action="barrier-ctrl" data-lot="${lot.id}" data-cam="${cam.id}" data-bact="LOCKED">Khóa</button>
@@ -186,91 +229,117 @@
               <h3 class="card-title">${TPK.ic('sensor')} Bảng Telemetry 24 node cảm biến Từ trường &amp; Siêu âm</h3>
               <p class="card-sub">Giám sát trực tiếp ΔB, khoảng cách siêu âm, độ tin cậy Fusion và hiệu chuẩn từng ô</p>
             </div>
-            <span class="pill pill-ok tabular">${allBays.length} node</span>
+            <span class="pill pill-ok tabular">${filteredBays.length}/${allBays.length} node</span>
+          </div>
+          <div class="filter-chip-row" style="margin-bottom:14px">
+            <button type="button" class="filter-chip ${sensorFilter === 'ALL' ? 'is-active' : ''}" data-action="filter-sensor-lot" data-filter="ALL">Tất cả (${allBays.length})</button>
+            ${state.lots
+              .map(
+                (l) => `<button type="button" class="filter-chip ${sensorFilter === l.id ? 'is-active' : ''}" data-action="filter-sensor-lot" data-filter="${l.id}">${TPK.escHtml(l.shortName)} (${l.bays.length})</button>`
+              )
+              .join('')}
+            <button type="button" class="filter-chip ${sensorFilter === 'FAULT' ? 'is-active' : ''}" data-action="filter-sensor-lot" data-filter="FAULT">Lệch / Bảo trì (${badBays})</button>
           </div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Bãi đỗ</th><th>Ô</th><th>Khu</th><th>Từ trường ΔB</th><th>Siêu âm</th><th>Fusion</th><th>Biển số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Bãi đỗ</th><th>Ô</th><th>Khu</th><th>Từ trường ΔB</th><th>Siêu âm</th><th>Pin</th><th>Fusion</th><th>Biển số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
-                ${allBays
-                  .map(
-                    ({ lot, bay }) => `<tr>
-                      <td>${TPK.escHtml(lot.shortName)}</td>
-                      <td class="mono"><strong>${bay.id}</strong></td>
-                      <td>${bay.zone}</td>
-                      <td class="mono" data-live="bay-mag-${lot.id}-${bay.id}">ΔB ${bay.magneticDelta.toFixed(1)}µT</td>
-                      <td class="mono" data-live="bay-ultra-${lot.id}-${bay.id}">${bay.ultrasonicCm} cm</td>
-                      <td class="tabular">${bay.fusionConfidence}%</td>
-                      <td class="mono">${bay.plate ? TPK.escHtml(bay.plate) : '—'}</td>
-                      <td><span class="pill ${bay.fusionState === 'AVAILABLE' ? 'pill-ok' : bay.fusionState === 'OCCUPIED' ? 'pill-danger' : 'pill-warn'}">${bay.fusionState}</span></td>
-                      <td>
-                        <div style="display:flex;gap:6px">
-                          <button type="button" class="btn btn-secondary btn-xs" data-action="calibrate-bay" data-lot="${lot.id}" data-bay="${bay.id}">Hiệu chuẩn</button>
-                          <button type="button" class="btn btn-secondary btn-xs" data-action="toggle-maint" data-lot="${lot.id}" data-bay="${bay.id}" data-maint="${bay.fusionState === 'MAINTENANCE' ? '0' : '1'}">${bay.fusionState === 'MAINTENANCE' ? 'Mở lại' : 'Bảo trì'}</button>
-                        </div>
-                      </td>
-                    </tr>`
-                  )
-                  .join('')}
+                ${
+                  filteredBays.length
+                    ? filteredBays
+                        .map(
+                          ({ lot, bay }) => `<tr>
+                            <td>${TPK.escHtml(lot.shortName)}</td>
+                            <td class="mono"><strong>${bay.id}</strong></td>
+                            <td>${bay.zone}</td>
+                            <td class="mono" data-live="bay-mag-${lot.id}-${bay.id}">ΔB ${bay.magneticDelta.toFixed(1)}µT</td>
+                            <td class="mono" data-live="bay-ultra-${lot.id}-${bay.id}">${bay.ultrasonicCm} cm</td>
+                            <td class="tabular"><span class="pill ${bay.sensorBattery < 25 ? 'pill-danger' : 'pill-ok'}" style="padding:2px 7px;font-size:11px">${bay.sensorBattery}%</span></td>
+                            <td class="tabular">${bay.fusionConfidence}%</td>
+                            <td>${bay.plate ? `<span class="bay-plate">${TPK.escHtml(bay.plate)}</span>` : '<span class="muted">—</span>'}</td>
+                            <td><span class="pill ${bay.fusionState === 'AVAILABLE' ? 'pill-ok' : bay.fusionState === 'OCCUPIED' ? 'pill-danger' : 'pill-warn'}">${bay.fusionState}</span></td>
+                            <td>
+                              <div style="display:flex;gap:6px">
+                                <button type="button" class="btn btn-secondary btn-xs" data-action="calibrate-bay" data-lot="${lot.id}" data-bay="${bay.id}">Hiệu chuẩn</button>
+                                <button type="button" class="btn btn-secondary btn-xs" data-action="toggle-maint" data-lot="${lot.id}" data-bay="${bay.id}" data-maint="${bay.fusionState === 'MAINTENANCE' ? '0' : '1'}">${bay.fusionState === 'MAINTENANCE' ? 'Mở lại' : 'Bảo trì'}</button>
+                              </div>
+                            </td>
+                          </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="10" style="text-align:center;padding:24px" class="muted">Không có node nào thuộc bộ lọc hiện tại.</td></tr>'
+                }
               </tbody>
             </table>
           </div>
         </div>
 
-        ${(() => {
-          const ui = TPK.Engine.getUi();
-          const defaultLot = state.lots[0];
-          const defaultBays = defaultLot ? defaultLot.bays : [];
-          const lastResp = ui.lastIoTResponse;
-          return `<div class="card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">${TPK.ic('bolt')} Cổng REST API Phần cứng IoT &amp; Camera LPR (ESP32 / Gateway)</h3>
-                <p class="card-sub">Kết nối trực tiếp mạch cảm biến từ trường HMC5883L + Siêu âm JSN-SR04T và Camera AI LPR theo thời gian thực</p>
-              </div>
-              <a class="btn btn-secondary btn-xs" href="/api/docs" target="_blank" rel="noopener">Mở /api/docs</a>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">${TPK.ic('bolt')} Cổng REST API Phần cứng IoT &amp; Camera LPR (ESP32 / Gateway)</h3>
+              <p class="card-sub">Kết nối trực tiếp mạch cảm biến từ trường HMC5883L + Siêu âm JSN-SR04T và Camera AI LPR theo thời gian thực</p>
             </div>
-            <div class="api-endpoint-grid">
-              <div class="api-endpoint-item"><span class="pill pill-ok">POST</span> <code>/api/iot/telemetry</code> <span class="muted">· Header <code>X-API-Key: TPK-IOT-DEMO-2026</code></span></div>
+            <a class="btn btn-secondary btn-xs" href="/api/docs" target="_blank" rel="noopener">Mở /api/docs</a>
+          </div>
+          <div class="api-gateway-split">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div class="api-endpoint-item"><span class="pill pill-ok">POST</span> <code>/api/iot/telemetry</code> <span class="muted">· Nhận gói ΔB &amp; siêu âm</span></div>
               <div class="api-endpoint-item"><span class="pill pill-primary">POST</span> <code>/api/lpr/event</code> <span class="muted">· Camera LPR Vào/Ra + Trừ ví</span></div>
               <div class="api-endpoint-item"><span class="pill">GET</span> <code>/api/lots</code> <span class="muted">· Trạng thái 24 ô cảm biến</span></div>
-              <div class="api-endpoint-item"><span class="pill">SSE</span> <code>/api/stream</code> <span class="muted">· Đồng bộ đa thiết bị tức thì</span></div>
+              <div class="api-endpoint-item"><span class="pill pill-ev">SSE</span> <code>/api/stream</code> <span class="muted">· Đồng bộ đa thiết bị tức thì</span></div>
+              <div class="list-row" style="margin-top:auto;padding:11px 13px">
+                <div>
+                  <div class="muted" style="font-size:11px;font-weight:700">MÃ XÁC THỰC PHẦN CỨNG (X-API-Key)</div>
+                  <code class="mono text-primary" style="font-size:12.5px;font-weight:700">TPK-IOT-DEMO-2026</code>
+                </div>
+                <button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="TPK-IOT-DEMO-2026">Sao chép</button>
+              </div>
             </div>
-            <form id="iotTelemetryForm" style="margin-top:14px">
-              <div class="bento-2" style="gap:10px">
-                <div class="field">
-                  <label>Bãi đỗ (lotId)</label>
-                  <select class="select" name="lotId">
-                    ${state.lots.map((l) => `<option value="${l.id}">${TPK.escHtml(l.name)}</option>`).join('')}
-                  </select>
+
+            <div>
+              <form id="iotTelemetryForm">
+                <div class="bento-2" style="gap:10px">
+                  <div class="field">
+                    <label>Bãi đỗ (lotId)</label>
+                    <select class="select" name="lotId">
+                      ${state.lots.map((l) => `<option value="${l.id}">${TPK.escHtml(l.name)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Ô cảm biến (bayId)</label>
+                    <select class="select" name="bayId">
+                      ${defaultBays.map((b) => `<option value="${b.id}" ${b.id === 'A3' ? 'selected' : ''}>Ô ${b.id} (${b.fusionState})</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Biến thiên Từ trường |ΔB| (µT)</label>
+                    <input class="input mono" type="number" step="0.1" name="magneticDelta" value="42.5" required />
+                  </div>
+                  <div class="field">
+                    <label>Khoảng cách Siêu âm (cm)</label>
+                    <input class="input mono" type="number" name="ultrasonicCm" value="220" required />
+                  </div>
                 </div>
-                <div class="field">
-                  <label>Ô cảm biến (bayId)</label>
-                  <select class="select" name="bayId">
-                    ${defaultBays.map((b) => `<option value="${b.id}" ${b.id === 'A3' ? 'selected' : ''}>Ô ${b.id} (${b.fusionState})</option>`).join('')}
-                  </select>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                  <button type="submit" class="btn btn-primary">${TPK.ic('bolt', 'ic-sm')} Gửi gói Telemetry tới Backend</button>
+                  <span class="muted" style="font-size:11.5px">Thử ΔB ≥ 28µT &amp; Siêu âm &gt; 130cm để test MISMATCH.</span>
                 </div>
-                <div class="field">
-                  <label>Biến thiên Từ trường |ΔB| (µT)</label>
-                  <input class="input mono" type="number" step="0.1" name="magneticDelta" value="42.5" required />
+              </form>
+              <div class="api-terminal">
+                <div class="api-terminal-bar">
+                  <div class="api-terminal-dots"><span></span><span></span><span></span></div>
+                  <span class="mono" style="font-size:11px;color:#94A3B8">POST /api/iot/telemetry · Response Console</span>
                 </div>
-                <div class="field">
-                  <label>Khoảng cách Siêu âm (cm)</label>
-                  <input class="input mono" type="number" name="ultrasonicCm" value="220" required />
-                </div>
+                <pre class="api-code-box" id="iotApiResponseBox">${
+                  lastResp
+                    ? `HTTP ${lastResp.status} · ${TPK.fmtTime(lastResp.ts)}\n${TPK.escHtml(JSON.stringify(lastResp.body, null, 2))}`
+                    : '// Bấm "Gửi gói Telemetry tới Backend" để xem phản hồi JSON trực tiếp từ Server Node/Gateway...'
+                }</pre>
               </div>
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-                <button type="submit" class="btn btn-primary">${TPK.ic('bolt', 'ic-sm')} Gửi gói Telemetry tới Backend</button>
-                <span class="muted" style="font-size:12px">Thử ΔB ≥ 28µT &amp; Siêu âm &gt; 130cm để kích hoạt cảnh báo lệch MISMATCH qua API.</span>
-              </div>
-            </form>
-            ${
-              lastResp
-                ? `<pre class="api-code-box" id="iotApiResponseBox">HTTP ${lastResp.status} · ${TPK.fmtTime(lastResp.ts)}\n${TPK.escHtml(JSON.stringify(lastResp.body, null, 2))}</pre>`
-                : ''
-            }
-          </div>`;
-        })()}
+            </div>
+          </div>
+        </div>
       `;
     },
 
@@ -289,71 +358,86 @@
       const minBat = Math.min(...selectedLot.bays.map((b) => b.sensorBattery));
 
       const filteredAlerts = state.alerts.filter((a) => ui.alertFilter === 'ALL' || a.status === ui.alertFilter);
+      const lprRes = state.lastLprResult || {};
 
       return `
         <div class="kpi-grid-4">
-          <div class="kpi-card"><div class="kpi-top"><span>Cảnh báo chưa xử lý</span><span class="kpi-ic">${TPK.ic('alert', 'ic-sm')}</span></div><div class="kpi-val tabular ${openAlerts.length ? 'text-danger' : 'text-ok'}">${openAlerts.length}</div><div class="kpi-foot">Theo dõi sự cố realtime</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Mức độ nghiêm trọng</span><span class="kpi-ic">${TPK.ic('shield', 'ic-sm')}</span></div><div class="kpi-val tabular">${dangerAlerts.length}</div><div class="kpi-foot">Blacklist / Kẹt Barrier / Offline</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Barrier khóa / kẹt</span><span class="kpi-ic">${TPK.ic('camera', 'ic-sm')}</span></div><div class="kpi-val tabular">${jammedCams}</div><div class="kpi-foot">Trong 6 cổng camera LPR</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Bãi mất kết nối</span><span class="kpi-ic">${TPK.ic('bolt', 'ic-sm')}</span></div><div class="kpi-val tabular">${offlineLots}</div><div class="kpi-foot">Gateway MQTT / 4G Failover</div></div>
+          <div class="kpi-card ${openAlerts.length ? 'kpi-accent-danger' : 'kpi-accent-emerald'}"><div class="kpi-top"><span>Cảnh báo chưa xử lý</span><span class="kpi-ic" style="background:${openAlerts.length ? 'var(--danger-soft)' : 'var(--ok-soft)'};color:${openAlerts.length ? 'var(--danger)' : 'var(--ok)'}">${TPK.ic('alert', 'ic-sm')}</span></div><div class="kpi-val tabular ${openAlerts.length ? 'text-danger' : 'text-ok'}">${openAlerts.length}</div><div class="kpi-foot">Theo dõi sự cố realtime</div></div>
+          <div class="kpi-card kpi-accent-warn"><div class="kpi-top"><span>Mức độ nghiêm trọng</span><span class="kpi-ic" style="background:var(--warn-soft);color:var(--warn)">${TPK.ic('shield', 'ic-sm')}</span></div><div class="kpi-val tabular">${dangerAlerts.length}</div><div class="kpi-foot">Blacklist / Kẹt Barrier / Offline</div></div>
+          <div class="kpi-card kpi-accent-violet"><div class="kpi-top"><span>Barrier khóa / kẹt</span><span class="kpi-ic" style="background:var(--violet-soft);color:var(--violet)">${TPK.ic('camera', 'ic-sm')}</span></div><div class="kpi-val tabular">${jammedCams}</div><div class="kpi-foot">Trong 6 cổng camera LPR</div></div>
+          <div class="kpi-card kpi-accent-blue"><div class="kpi-top"><span>Bãi mất kết nối</span><span class="kpi-ic">${TPK.ic('bolt', 'ic-sm')}</span></div><div class="kpi-val tabular">${offlineLots}</div><div class="kpi-foot">Gateway MQTT / 4G Failover</div></div>
         </div>
 
         <div class="alert-banner ${openAlerts.length || selectedLot.status === 'OFFLINE' || mismatchCount ? 'is-danger' : 'is-ok'}">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <strong>Bãi đang chọn:</strong>
-            <select class="select" style="width:auto;min-width:220px" data-action="select-lot-dropdown">
-              ${state.lots.map((l) => `<option value="${l.id}" ${l.id === selectedLot.id ? 'selected' : ''}>${TPK.escHtml(l.name)}</option>`).join('')}
-            </select>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="muted" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em">Trạm điều phối:</span>
+            <strong style="font-size:15px">${TPK.escHtml(selectedLot.name)}</strong>
+            <span class="pill">Gateway ${selectedLot.gatewayLatencyMs}ms</span>
             <span class="pill ${openAlerts.length ? 'pill-danger' : 'pill-ok'}">${openAlerts.length ? 'CÓ CẢNH BÁO CẦN XỬ LÝ' : 'VẬN HÀNH AN TOÀN'}</span>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="RESTORE_ALL">✅ Reset &amp; Khôi phục toàn bãi</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="CALIBRATE_BAYS">Hiệu chuẩn CB</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="playbook-step" data-lot="${selectedLot.id}" data-step="RESTORE_ALL">✅ Reset &amp; Khôi phục toàn bãi</button>
+          </div>
         </div>
 
         <div class="bento-2">
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">${TPK.ic('camera')} Test Camera AI LPR &amp; Danh sách đen (Admin)</h3>
-                <p class="card-sub">Kiểm thử nhanh nhận diện biển số chuẩn, mờ (&lt;85%) hoặc xe Blacklist</p>
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+            <div>
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">${TPK.ic('camera')} Test Camera AI LPR &amp; Danh sách đen (Admin)</h3>
+                  <p class="card-sub">Kiểm thử nhanh nhận diện biển số chuẩn, mờ (&lt;85%) hoặc xe Blacklist</p>
+                </div>
+                <span class="pill ${lprRes.status === 'BLACKLIST' ? 'pill-danger' : lprRes.status === 'LOW_CONF' ? 'pill-warn' : 'pill-ok'}">${TPK.escHtml(lprRes.status || 'READY')}</span>
               </div>
+              ${TPK.renderLprCameraViewport(state.lastLprResult)}
             </div>
-            ${TPK.renderLprCameraViewport(state.lastLprResult)}
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-              <button type="button" class="btn btn-outline-ok btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="ok">📷 Quét chuẩn (30K-886.99)</button>
-              <button type="button" class="btn btn-outline-warn btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="blur">🌫️ Biển mờ (&lt;85%)</button>
-              <button type="button" class="btn btn-outline-danger btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="blacklist">🚨 Xe Blacklist (30E-999.99)</button>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div class="list-row" style="padding:10px 12px">
+                <span style="font-size:12.5px">Biển số: <strong class="mono">${TPK.escHtml(lprRes.plate || '30K-886.99')}</strong> · OCR <strong class="tabular">${lprRes.confidence || 98.7}%</strong></span>
+                <span class="pill">Barrier: ${TPK.escHtml(lprRes.barrier || 'OPEN')}</span>
+              </div>
+              <div class="lpr-test-grid">
+                <button type="button" class="btn btn-outline-ok btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="ok">📷 Quét chuẩn</button>
+                <button type="button" class="btn btn-outline-warn btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="blur">🌫️ Biển mờ &lt;85%</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-action="admin-lpr-test" data-lot="${selectedLot.id}" data-mode="blacklist">🚨 Xe Blacklist</button>
+              </div>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">${TPK.ic('send')} Gửi thông báo tới khách hàng</h3>
-                <p class="card-sub">Phát thông báo tức thì lên chuông thông báo ứng dụng chủ xe</p>
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+            <div>
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">${TPK.ic('send')} Gửi thông báo tới khách hàng</h3>
+                  <p class="card-sub">Phát thông báo tức thì lên chuông thông báo ứng dụng chủ xe</p>
+                </div>
+                <span class="pill pill-primary">Push Realtime</span>
               </div>
+              <form id="broadcastForm">
+                <div class="field"><label>Tiêu đề thông báo</label><input class="input" name="title" placeholder="VD: Bảo trì làn cổng số 01 Toyota Mỹ Đình" required /></div>
+                <div class="bento-2" style="gap:10px">
+                  <div class="field">
+                    <label>Mức độ</label>
+                    <select class="select" name="severity">
+                      <option value="INFO">Thông tin</option>
+                      <option value="WARN">Cảnh báo</option>
+                      <option value="DANGER">Khẩn cấp</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Phạm vi</label>
+                    <select class="select" name="target">
+                      <option value="ALL">Tất cả bãi Toyota</option>
+                      ${state.lots.map((l) => `<option value="${l.id}">${TPK.escHtml(l.shortName)}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="field"><label>Nội dung chi tiết</label><textarea class="textarea" name="body" rows="3" placeholder="Hướng dẫn tài xế di chuyển hoặc thông báo ưu đãi..." required></textarea></div>
+                <button type="submit" class="btn btn-primary btn-full">${TPK.ic('send', 'ic-sm')} Phát thông báo ngay</button>
+              </form>
             </div>
-            <form id="broadcastForm">
-              <div class="field"><label>Tiêu đề thông báo</label><input class="input" name="title" placeholder="VD: Bảo trì làn cổng số 01 Toyota Mỹ Đình" required /></div>
-              <div class="bento-2" style="gap:10px">
-                <div class="field">
-                  <label>Mức độ</label>
-                  <select class="select" name="severity">
-                    <option value="INFO">Thông tin</option>
-                    <option value="WARN">Cảnh báo</option>
-                    <option value="DANGER">Khẩn cấp</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>Phạm vi</label>
-                  <select class="select" name="target">
-                    <option value="ALL">Tất cả bãi Toyota</option>
-                    ${state.lots.map((l) => `<option value="${l.id}">${TPK.escHtml(l.shortName)}</option>`).join('')}
-                  </select>
-                </div>
-              </div>
-              <div class="field"><label>Nội dung chi tiết</label><textarea class="textarea" name="body" rows="2" placeholder="Hướng dẫn tài xế di chuyển hoặc thông báo ưu đãi..." required></textarea></div>
-              <button type="submit" class="btn btn-primary btn-full">${TPK.ic('send', 'ic-sm')} Phát thông báo ngay</button>
-            </form>
           </div>
         </div>
 
@@ -366,34 +450,40 @@
             <span class="pill ${selectedLot.status === 'ONLINE' ? 'pill-ok' : 'pill-danger'}">${selectedLot.status}</span>
           </div>
           <div class="matrix-6">
-            <div class="matrix-card ${maxMag >= state.config.magThreshold ? '' : ''}">
+            <div class="matrix-card">
               <div class="muted" style="font-size:12px">Từ trường cực đại |ΔB|</div>
               <div class="kpi-val tabular">+${maxMag.toFixed(1)} µT</div>
+              <div class="matrix-bar"><span class="matrix-bar-fill is-blue" style="width:${Math.min(100, Math.round((maxMag / 60) * 100))}%"></span></div>
               <div class="muted" style="font-size:11.5px;margin-top:4px">Ngưỡng có xe: ≥ ${state.config.magThreshold} µT</div>
             </div>
             <div class="matrix-card">
               <div class="muted" style="font-size:12px">Siêu âm gần nhất</div>
               <div class="kpi-val tabular">${minUltra} cm</div>
+              <div class="matrix-bar"><span class="matrix-bar-fill is-ok" style="width:${Math.min(100, Math.max(12, Math.round(((240 - minUltra) / 220) * 100)))}%"></span></div>
               <div class="muted" style="font-size:11.5px;margin-top:4px">Ngưỡng có xe: ≤ ${state.config.ultraThreshold} cm</div>
             </div>
             <div class="matrix-card ${minCamConf < state.config.lprMinConfidence ? 'is-warn' : ''}">
               <div class="muted" style="font-size:12px">Độ tin cậy OCR LPR</div>
               <div class="kpi-val tabular">${minCamConf}%</div>
+              <div class="matrix-bar"><span class="matrix-bar-fill ${minCamConf < state.config.lprMinConfidence ? 'is-warn' : 'is-ok'}" style="width:${Math.min(100, minCamConf)}%"></span></div>
               <div class="muted" style="font-size:11.5px;margin-top:4px">Ngưỡng mở cổng: ≥ ${state.config.lprMinConfidence}%</div>
             </div>
             <div class="matrix-card ${mismatchCount ? 'is-warn' : ''}">
               <div class="muted" style="font-size:12px">Ô lệch 2 cảm biến</div>
               <div class="kpi-val tabular">${mismatchCount} ô</div>
+              <div class="matrix-bar"><span class="matrix-bar-fill ${mismatchCount ? 'is-warn' : 'is-ok'}" style="width:${mismatchCount ? Math.min(100, mismatchCount * 25) : 12}%"></span></div>
               <div class="muted" style="font-size:11.5px;margin-top:4px">So sánh AMR vs Siêu âm</div>
             </div>
             <div class="matrix-card ${selectedLot.status === 'OFFLINE' ? 'is-danger' : ''}">
               <div class="muted" style="font-size:12px">Độ trễ Gateway MQTT</div>
               <div class="kpi-val tabular">${selectedLot.gatewayLatencyMs} ms</div>
+              <div class="matrix-bar"><span class="matrix-bar-fill ${selectedLot.status === 'OFFLINE' ? 'is-danger' : 'is-blue'}" style="width:${Math.min(100, selectedLot.gatewayHealth)}%"></span></div>
               <div class="muted" style="font-size:11.5px;margin-top:4px">Sức khỏe: ${selectedLot.gatewayHealth}%</div>
             </div>
             <div class="matrix-card">
               <div class="muted" style="font-size:12px">Pin node thấp nhất</div>
               <div class="kpi-val tabular">${minBat}%</div>
+              <div class="matrix-bar"><span class="matrix-bar-fill ${minBat < 25 ? 'is-warn' : 'is-ok'}" style="width:${Math.min(100, minBat)}%"></span></div>
               <div class="muted" style="font-size:11.5px;margin-top:4px">Cảnh báo thay pin: &lt; 20%</div>
             </div>
           </div>
@@ -451,15 +541,19 @@
               </div>
             </div>
             <form id="configForm">
+              <div class="form-subhead">1. Ngưỡng phát hiện Cảm biến kép &amp; AI LPR</div>
               <div class="bento-2" style="gap:10px">
                 <div class="field"><label>Ngưỡng từ trường ΔB (µT)</label><input class="input tabular" type="number" name="magThreshold" value="${state.config.magThreshold}" /></div>
                 <div class="field"><label>Ngưỡng siêu âm (cm)</label><input class="input tabular" type="number" name="ultraThreshold" value="${state.config.ultraThreshold}" /></div>
                 <div class="field"><label>Ngưỡng LPR tối thiểu (%)</label><input class="input tabular" type="number" name="lprMinConfidence" value="${state.config.lprMinConfidence}" /></div>
+                <div class="field"><label>Thời gian giữ chỗ (phút)</label><input class="input tabular" type="number" name="reserveHoldMinutes" value="${state.config.reserveHoldMinutes}" /></div>
+              </div>
+              <div class="form-subhead" style="margin-top:8px">2. Chính sách tính phí &amp; Ưu đãi Toyota</div>
+              <div class="bento-2" style="gap:10px">
                 <div class="field"><label>Miễn phí đầu (phút)</label><input class="input tabular" type="number" name="freeMinutes" value="${state.config.freeMinutes}" /></div>
                 <div class="field"><label>Phí giờ đầu (đ)</label><input class="input tabular" type="number" step="1000" name="firstHourFee" value="${state.config.firstHourFee}" /></div>
                 <div class="field"><label>Phí giờ tiếp theo (đ)</label><input class="input tabular" type="number" step="1000" name="nextHourFee" value="${state.config.nextHourFee}" /></div>
                 <div class="field"><label>Giảm giá xe Toyota (%)</label><input class="input tabular" type="number" name="toyotaDiscountPct" value="${state.config.toyotaDiscountPct}" /></div>
-                <div class="field"><label>Thời gian giữ chỗ (phút)</label><input class="input tabular" type="number" name="reserveHoldMinutes" value="${state.config.reserveHoldMinutes}" /></div>
               </div>
               <button type="submit" class="btn btn-primary btn-full">Lưu cấu hình hệ thống</button>
             </form>
@@ -542,15 +636,18 @@
 
       return `
         <div class="kpi-grid-4">
-          <div class="kpi-card"><div class="kpi-top"><span>Chủ xe Toyota đăng ký</span><span class="kpi-ic">${TPK.ic('users', 'ic-sm')}</span></div><div class="kpi-val tabular">${customers.length}</div><div class="kpi-foot">Đã gắn biển số LPR</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Tổng doanh thu từ khách</span><span class="kpi-ic">${TPK.ic('wallet', 'ic-sm')}</span></div><div class="kpi-val tabular">${TPK.fmtMoney(totalSpent)}</div><div class="kpi-foot">Thanh toán không chạm</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Tổng số dư ví khách</span><span class="kpi-ic">${TPK.ic('car', 'ic-sm')}</span></div><div class="kpi-val tabular">${TPK.fmtMoney(totalBalances)}</div><div class="kpi-foot">Ví Toyota Pay</div></div>
-          <div class="kpi-card"><div class="kpi-top"><span>Điểm hài lòng TB</span><span class="kpi-ic">${TPK.ic('star', 'ic-sm')}</span></div><div class="kpi-val tabular text-warn">${avgRating} ★</div><div class="kpi-foot">${state.feedback.length} lượt đánh giá</div></div>
+          <div class="kpi-card kpi-accent-blue"><div class="kpi-top"><span>Chủ xe Toyota đăng ký</span><span class="kpi-ic">${TPK.ic('users', 'ic-sm')}</span></div><div class="kpi-val tabular">${customers.length}</div><div class="kpi-foot">Đã gắn biển số LPR</div></div>
+          <div class="kpi-card kpi-accent-emerald"><div class="kpi-top"><span>Tổng doanh thu từ khách</span><span class="kpi-ic" style="background:var(--ok-soft);color:var(--ok)">${TPK.ic('wallet', 'ic-sm')}</span></div><div class="kpi-val tabular">${TPK.fmtMoney(totalSpent)}</div><div class="kpi-foot">Thanh toán không chạm</div></div>
+          <div class="kpi-card kpi-accent-violet"><div class="kpi-top"><span>Tổng số dư ví khách</span><span class="kpi-ic" style="background:var(--violet-soft);color:var(--violet)">${TPK.ic('car', 'ic-sm')}</span></div><div class="kpi-val tabular">${TPK.fmtMoney(totalBalances)}</div><div class="kpi-foot">Ví Toyota Pay</div></div>
+          <div class="kpi-card kpi-accent-warn"><div class="kpi-top"><span>Điểm hài lòng TB</span><span class="kpi-ic" style="background:var(--warn-soft);color:var(--warn)">${TPK.ic('star', 'ic-sm')}</span></div><div class="kpi-val tabular text-warn">${avgRating} ★</div><div class="kpi-foot">${state.feedback.length} lượt đánh giá</div></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('users')} Danh sách chủ xe &amp; Ví Toyota Pay</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('users')} Danh sách chủ xe &amp; Ví Toyota Pay</h3>
+              <p class="card-sub">Quản lý thông tin xe Toyota, định danh RFID/LPR và cộng số dư hỗ trợ trực tiếp</p>
+            </div>
             <button type="button" class="btn btn-secondary btn-sm" data-action="export-customers">${TPK.ic('download', 'ic-sm')} Xuất CSV người dùng</button>
           </div>
           <div class="table-wrap">
@@ -558,18 +655,27 @@
               <thead><tr><th>Khách hàng</th><th>Liên hệ</th><th>Dòng xe Toyota</th><th>Biển số</th><th>Lượt đỗ</th><th>Đã chi</th><th>Số dư ví</th><th>Thao tác</th></tr></thead>
               <tbody>
                 ${customers
-                  .map(
-                    (c) => `<tr>
-                      <td><strong>${TPK.escHtml(c.name)}</strong><div class="muted mono" style="font-size:11px">${TPK.escHtml(c.rfid)}</div></td>
+                  .map((c) => {
+                    const ini = c.name.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase();
+                    return `<tr>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:10px">
+                          <span class="cust-avatar-sm">${TPK.escHtml(ini)}</span>
+                          <div>
+                            <strong>${TPK.escHtml(c.name)}</strong>
+                            <div class="muted mono" style="font-size:11px">${TPK.escHtml(c.rfid)}</div>
+                          </div>
+                        </div>
+                      </td>
                       <td>${TPK.escHtml(c.phone)}<div class="muted" style="font-size:11.5px">${TPK.escHtml(c.email)}</div></td>
                       <td>${TPK.escHtml(c.vehicleModel)}</td>
-                      <td class="mono"><strong>${TPK.escHtml(c.plate)}</strong></td>
+                      <td><span class="bay-plate">${TPK.escHtml(c.plate)}</span></td>
                       <td class="tabular">${c.totalVisits}</td>
                       <td class="tabular">${TPK.fmtMoney(c.totalSpent)}</td>
                       <td class="tabular text-ok"><strong>${TPK.fmtMoney(c.balance)}</strong></td>
                       <td><button type="button" class="btn btn-outline-ok btn-xs" data-action="credit-user-modal" data-user="${c.id}">+ Cộng tiền</button></td>
-                    </tr>`
-                  )
+                    </tr>`;
+                  })
                   .join('')}
               </tbody>
             </table>
@@ -578,20 +684,27 @@
 
         <div class="card">
           <div class="card-head">
-            <h3 class="card-title">${TPK.ic('star')} Phản hồi &amp; Góp ý khách hàng</h3>
+            <div>
+              <h3 class="card-title">${TPK.ic('star')} Phản hồi &amp; Góp ý khách hàng</h3>
+              <p class="card-sub">Đánh giá trải nghiệm qua cổng LPR, độ chính xác cảm biến và dịch vụ bãi đỗ</p>
+            </div>
             <button type="button" class="btn btn-secondary btn-sm" data-action="export-feedback">${TPK.ic('download', 'ic-sm')} Xuất CSV góp ý</button>
           </div>
-          <div class="list-stack">
+          <div class="feedback-admin-grid">
             ${state.feedback
               .map(
-                (fb) => `<div class="list-row">
-                  <div>
-                    <strong>${TPK.escHtml(fb.userName)} (${TPK.escHtml(fb.plate)}) · ${TPK.escHtml(fb.topic)}</strong>
-                    <div class="text-2" style="font-size:13px;margin-top:3px">${TPK.escHtml(fb.comment)}</div>
+                (fb) => `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <strong>${TPK.escHtml(fb.userName)}</strong>
+                      <span class="bay-plate">${TPK.escHtml(fb.plate)}</span>
+                    </div>
+                    <span style="color:#FBBF24;white-space:nowrap">${'★'.repeat(fb.rating)}</span>
                   </div>
-                  <div style="text-align:right;white-space:nowrap">
-                    <div style="color:#FBBF24">${'★'.repeat(fb.rating)}</div>
-                    <div class="muted" style="font-size:11.5px">${TPK.fmtDateTime(fb.ts)}</div>
+                  <div class="text-2" style="font-size:13px;line-height:1.45">${TPK.escHtml(fb.comment)}</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto">
+                    <span class="pill" style="padding:2px 8px;font-size:11px">${TPK.escHtml(fb.topic)}</span>
+                    <span class="muted" style="font-size:11px">${TPK.fmtDateTime(fb.ts)}</span>
                   </div>
                 </div>`
               )
@@ -641,15 +754,23 @@
             </div>
             <div class="list-stack">
               ${state.vouchers
-                .map(
-                  (v) => `<div class="list-row">
-                    <div>
-                      <strong><span class="mono text-primary">${TPK.escHtml(v.code)}</span> · ${TPK.escHtml(v.title)}</strong>
-                      <div class="muted" style="font-size:12px">${v.type === 'fixed' ? 'Giảm ' + TPK.fmtMoney(v.amount) : 'Giảm ' + v.amount + '% (tối đa ' + TPK.fmtMoney(v.maxCap) + ')'}</div>
+                .map((v) => {
+                  const stubVal = v.type === 'fixed' ? `-${Math.round(v.amount / 1000)}K` : `-${v.amount}%`;
+                  const subText = v.type === 'fixed' ? `Giảm ${TPK.fmtMoney(v.amount)}` : `Giảm ${v.amount}% · Tối đa ${TPK.fmtMoney(v.maxCap)}`;
+                  return `<div class="voucher-ticket">
+                    <div class="voucher-stub">
+                      <strong>${stubVal}</strong>
+                      <span>${v.type === 'fixed' ? 'VND' : 'OFF'}</span>
                     </div>
-                    <button type="button" class="btn btn-secondary btn-xs" data-action="broadcast-voucher" data-code="${TPK.escHtml(v.code)}" data-title="${TPK.escHtml(v.title)}">Phát thông báo</button>
-                  </div>`
-                )
+                    <div class="voucher-body">
+                      <div style="min-width:0">
+                        <div style="font-weight:700;font-size:13.5px"><span class="mono text-primary">${TPK.escHtml(v.code)}</span> · ${TPK.escHtml(v.title)}</div>
+                        <div class="muted" style="font-size:12px;margin-top:2px">${subText}</div>
+                      </div>
+                      <button type="button" class="btn btn-secondary btn-xs" data-action="broadcast-voucher" data-code="${TPK.escHtml(v.code)}" data-title="${TPK.escHtml(v.title)}">Phát thông báo</button>
+                    </div>
+                  </div>`;
+                })
                 .join('')}
             </div>
           </div>
